@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://alohins-webz.no/sitemap.xml
