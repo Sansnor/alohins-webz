@@ -1,182 +1,123 @@
 ---
-import Button from './Button.astro';
+// Ekte prosjekter i perspektiv. Lyskjeglen følger 45-graderssnittet i logoen.
 ---
 
 <section class="hero">
   <div class="container hero__inner">
-    <p class="eyebrow hero__eyebrow reveal" style="animation-delay: 100ms;">
-      <span class="hero__dot" aria-hidden="true"></span>
-      Webdesign · Rissa, Trøndelag
-    </p>
-
-    <h1 class="hero__title">
-      <span class="hero__line reveal" style="animation-delay: 200ms;">Nettsider som</span>
-      <span class="hero__line reveal" style="animation-delay: 320ms;">
-        faktisk
-        <span class="hero__accent">
-          gjør jobben
-          <svg class="hero__underline" viewBox="0 0 320 12" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M2 8 Q 80 2, 160 6 T 318 5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
-          </svg>
-        </span>.
-      </span>
-    </h1>
-
-    <p class="hero__sub reveal" style="animation-delay: 480ms;">
-      Skreddersydde nettsider for små bedrifter, menigheter og kulturarbeidere
-      — bygget fra Rissa, levert til hele Norge.
-    </p>
-
-    <div class="hero__actions reveal" style="animation-delay: 600ms;">
-      <Button href="#prosjekter" variant="primary">Se prosjekter</Button>
-      <Button href="#kontakt" variant="ghost">Ta kontakt</Button>
+    <div class="hero__text">
+      <h1 class="display hero__title">Nettsider<br />som gjør<br />jobben</h1>
+      <p class="lead">
+        Skreddersydde nettsider for små bedrifter, menigheter og kulturarbeidere.
+        Bygget i Rissa, levert til hele Norge.
+      </p>
+      <div class="hero__actions">
+        <button type="button" class="btn btn--primary" data-open-contact>Start et prosjekt</button>
+        <a href="#prosjekter" class="btn btn--ghost">Se prosjektene</a>
+      </div>
     </div>
-
-    <div class="hero__meta reveal" style="animation-delay: 760ms;">
-      <span class="hero__meta-item">
-        <span class="hero__meta-dot" aria-hidden="true"></span>
-        Tilgjengelig for nye prosjekter
-      </span>
-      <span class="hero__meta-divider" aria-hidden="true">·</span>
-      <span class="hero__meta-item">Svar innen 24 timer</span>
+    <div class="hero__scene" aria-hidden="true">
+      <div class="hero__stage">
+        <img class="screen screen--c" src="/projects/emils-kfz-skjerm.webp" alt="" width="1440" height="900" />
+        <img class="screen screen--b" src="/projects/kirkekonserter-skjerm.webp" alt="" width="1440" height="900" />
+        <img class="screen screen--a" src="/projects/molnargaarden-skjerm.webp" alt="" width="1440" height="900" fetchpriority="high" />
+      </div>
     </div>
   </div>
 </section>
 
+<section class="strip" aria-label="Priser i korte trekk">
+  <div class="container strip__inner">
+    <a href="#priser">fra <b class="num">4 900 kr</b> én side</a>
+    <a href="#priser">fra <b class="num">8 900 kr</b> inntil 5 sider</a>
+    <a href="#priser">fra <b class="num">16 900 kr</b> inntil 12 sider</a>
+    <span>Svar innen 24 timer</span>
+  </div>
+</section>
+
+<script>
+  const stage = document.querySelector<HTMLElement>('.hero__stage');
+  if (stage && matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {
+    window.addEventListener('pointermove', (e) => {
+      if (scrollY > innerHeight) return;
+      stage.style.setProperty('--mx', (e.clientX / innerWidth - 0.5).toFixed(3));
+      stage.style.setProperty('--my', (e.clientY / innerHeight - 0.5).toFixed(3));
+    }, { passive: true });
+  }
+</script>
+
 <style>
   .hero {
-    padding-top: clamp(3rem, 8vw, 6rem);
-    padding-bottom: clamp(4rem, 10vw, 8rem);
-    position: relative;
-    overflow: hidden;
+    overflow: clip;
+    margin-top: calc(var(--nav-h) * -1);
+    padding-top: var(--nav-h);
+    background: linear-gradient(135deg, #05051c 46%, #0c0c50 46.1%, #05052a 80%);
   }
-
   .hero__inner {
-    max-width: 1100px;
-  }
-
-  .hero__eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin-bottom: var(--space-8);
-  }
-
-  .hero__dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background-color: var(--color-accent);
-  }
-
-  /* —— Title —— */
-  .hero__title {
-    font-size: var(--text-display);
-    font-weight: var(--weight-medium);
-    line-height: var(--leading-tight);
-    letter-spacing: var(--tracking-display);
-    color: var(--color-text-primary);
-    margin-bottom: var(--space-8);
-    text-wrap: balance;
-  }
-
-  .hero__line {
-    display: block;
-  }
-
-  .hero__accent {
     position: relative;
-    display: inline-block;
-    color: var(--color-text-primary);
+    display: flex;
+    align-items: flex-end;
+    min-height: min(calc(100svh - 190px), 780px);
+    padding-block: var(--space-12) var(--space-16);
   }
+  .hero__text { position: relative; z-index: 2; width: 47%; }
+  .hero__title { font-size: var(--text-display); line-height: 0.9; white-space: nowrap; }
+  .hero .lead { max-width: 27em; }
+  .hero__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-8); }
 
-  .hero__underline {
+  .hero__scene {
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -0.05em;
+    inset: 0 calc(var(--container-pad) * -1) 0 50%;
+    perspective: 1700px;
+  }
+  .hero__stage {
+    --mx: 0;
+    --my: 0;
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    transform: rotateY(calc(-24deg + var(--mx) * 7deg)) rotateX(calc(5deg - var(--my) * 5deg));
+    transition: transform 500ms var(--ease-out);
+  }
+  .screen {
+    position: absolute;
     width: 100%;
-    height: 0.18em;
-    color: var(--color-accent);
-    opacity: 0;
-    animation: underline-in 800ms var(--ease-out) 1000ms forwards;
+    height: auto;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-top: 18px solid #1b1b4a;
+    box-shadow: 0 40px 80px rgba(0, 0, 10, 0.65);
+    animation: arrive 1100ms var(--ease-out) backwards;
+  }
+  .screen--a { top: 27%; left: 6%; --z: 90px; }
+  .screen--b { top: 12%; left: -16%; width: 82%; --z: -60px; animation-delay: 140ms; }
+  .screen--c { top: 0; left: 52%; width: 78%; --z: -190px; animation-delay: 260ms; }
+  .screen { transform: translateZ(var(--z)); }
+  @keyframes arrive {
+    from { opacity: 0; transform: translate3d(160px, 60px, calc(var(--z) - 260px)); }
   }
 
-  @keyframes underline-in {
-    from {
-      opacity: 0;
-      transform: scaleX(0);
-      transform-origin: left;
-    }
-    to {
-      opacity: 1;
-      transform: scaleX(1);
-      transform-origin: left;
-    }
-  }
-
-  /* —— Sub —— */
-  .hero__sub {
-    max-width: 36em;
-    font-size: var(--text-body-lg);
-    line-height: var(--leading-normal);
+  .strip { background: #0c0c38; }
+  .strip__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-3) var(--space-12);
+    padding-block: 1.75rem;
     color: var(--color-text-secondary);
-    margin-bottom: var(--space-12);
-    text-wrap: pretty;
   }
+  .strip b { margin-inline: 0.2em 0.3em; font-size: 1.875rem; line-height: 1; color: var(--color-accent-hover); }
+  .strip a:hover { color: #fff; }
+  .strip span { margin-left: auto; }
 
-  /* —— Actions —— */
-  .hero__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    margin-bottom: var(--space-16);
-  }
-
-  /* —— Meta strip —— */
-  .hero__meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-    padding-top: var(--space-6);
-    border-top: 1px solid var(--color-border);
-    font-size: var(--text-small);
-    color: var(--color-text-tertiary);
-  }
-
-  .hero__meta-item {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .hero__meta-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background-color: #4ABE6F;
-    box-shadow: 0 0 0 3px rgba(74, 190, 111, 0.18);
-    animation: pulse 2.4s var(--ease-in-out) infinite;
-  }
-
-  @keyframes pulse {
-    0%, 100% {
-      box-shadow: 0 0 0 3px rgba(74, 190, 111, 0.18);
-    }
-    50% {
-      box-shadow: 0 0 0 6px rgba(74, 190, 111, 0.08);
-    }
-  }
-
-  .hero__meta-divider {
-    color: var(--color-border-strong);
-  }
-
-  @media (max-width: 540px) {
-    .hero__actions {
-      flex-direction: column;
-      align-items: stretch;
-    }
+  @media (max-width: 860px) {
+    .hero { background: linear-gradient(135deg, #05051c 52%, #0c0c50 52.1%, #05052a); }
+    .hero__inner { flex-direction: column; align-items: stretch; min-height: 0; padding-block: var(--space-12) 0; }
+    .hero__text { width: auto; }
+    .hero__title { font-size: clamp(3.75rem, 20.5vw, 8rem); }
+    .hero__scene { position: relative; inset: auto; height: 74vw; margin: var(--space-8) calc(var(--container-pad) * -1) 0 0; }
+    .screen--a { top: 24%; left: 10%; width: 100%; }
+    .screen--b { top: 4%; left: -8%; }
+    .strip__inner { display: grid; }
+    .strip span { margin: 0; }
   }
 </style>
