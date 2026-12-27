@@ -5,34 +5,34 @@
 
 :root {
   /* ——— COLOR · BACKGROUND ——— */
-  --color-bg-base:       #FAF7F2;   /* page background */
-  --color-bg-surface:    #FDFBF7;   /* cards, elevated surfaces */
-  --color-bg-elevated:   #F2EDE3;   /* subtle highlight, hover */
-  --color-bg-inverse:    #1A1A1A;   /* dark sections (footer etc) */
+  --color-bg-base:       #05051C;   /* page background */
+  --color-bg-surface:    #0C0C34;   /* cards, elevated surfaces */
+  --color-bg-elevated:   #10104A;   /* subtle highlight, hover */
+  --color-bg-inverse:    #0A0A2C;   /* dark sections (footer etc) */
 
   /* ——— COLOR · TEXT ——— */
-  --color-text-primary:   #1A1A1A;
-  --color-text-secondary: #57544C;
-  --color-text-tertiary:  #8B877D;
-  --color-text-inverse:   #FAF7F2;  /* text on dark backgrounds */
+  --color-text-primary:   #FFFFFF;
+  --color-text-secondary: #C3C3E0;
+  --color-text-tertiary:  #9A9AC2;
+  --color-text-inverse:   #FFFFFF;  /* text on dark backgrounds */
 
-  /* ——— COLOR · ACCENT (terrakotta) ——— */
-  --color-accent:         #C75B3C;
-  --color-accent-hover:   #B14E32;
-  --color-accent-soft:    #F4DCD0;  /* tint for backgrounds, hover states */
+  /* ——— COLOR · ACCENT (oransje fra logoen) ——— */
+  --color-accent:         #F57900;
+  --color-on-accent:      #05051C;   /* tekst på oransje */
+  --color-accent-hover:   #FF9A3D;
+  --color-accent-soft:    #3A2030;  /* tint for backgrounds, hover states */
 
   /* ——— COLOR · BORDERS ——— */
-  --color-border:        #EAE3D7;
-  --color-border-strong: #D4CCB8;
-  --color-border-dark:   #1A1A1A;
+  --color-border:        #25255A;
+  --color-border-strong: #4A4A86;
+  --color-border-dark:   #FFFFFF;
 
   /* ——— TYPOGRAPHY ——— */
-  --font-sans: 'Geist Variable', 'Geist', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: 'Archivo Variable', 'Archivo', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
 
   /* Type scale (fluid clamps for responsiveness) */
-  --text-display:  clamp(2.75rem, 7.5vw, 5rem);    /* 44 → 80px */
-  --text-h1:       clamp(2.25rem, 5vw, 3rem);      /* 36 → 48px */
+  --text-display:  clamp(3.9rem, 10.3vw, 9.6rem);
+  --text-h1:       clamp(2.75rem, 6vw, 5rem);
   --text-h2:       clamp(1.5rem, 3vw, 2rem);       /* 24 → 32px */
   --text-h3:       1.375rem;                        /* 22px */
   --text-body-lg:  1.125rem;                        /* 18px */
@@ -52,7 +52,7 @@
   --tracking-normal:  0;
   --tracking-wide:    0.12em;
 
-  /* Font weights (Geist Variable supports any) */
+  /* Font weights  */
   --weight-regular: 400;
   --weight-medium:  500;
   --weight-semibold: 600;
@@ -77,6 +77,7 @@
   --radius-full: 999px;
 
   /* ——— LAYOUT ——— */
+  --nav-h: 86px;
   --container-max: 1280px;
   --container-pad: clamp(1.25rem, 4vw, 2.5rem);
   --section-pad-y: clamp(4rem, 10vw, 8rem);
