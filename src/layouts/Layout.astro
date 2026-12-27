@@ -8,9 +8,31 @@ interface Props {
 }
 
 const {
-  title = 'Alohins Webz — Nettsider som faktisk gjør jobben',
-  description = 'Skreddersydde nettsider for små bedrifter, menigheter og kulturarbeidere. Bygget fra Rissa i Trøndelag, levert til hele Norge.',
+  title = 'Webdesign i Rissa og Trøndelag | Alohins Webz',
+  description = 'Skreddersydde nettsider for små bedrifter, menigheter og kulturarbeidere. Fast pris fra 8 900 kr eks. mva. Bygget i Rissa, levert til hele Norge.',
 } = Astro.props;
+
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const home = new URL('/', Astro.site).href;
+
+const business = {
+  '@context': 'https://schema.org',
+  '@type': 'ProfessionalService',
+  '@id': `${home}#business`,
+  name: 'Alohins Webz',
+  url: home,
+  description: 'Skreddersydde nettsider for små bedrifter, menigheter og kulturarbeidere.',
+  email: 'post@alohins-webz.no',
+  telephone: '+4746647851',
+  address: {
+    '@type': 'PostalAddress',
+    addressLocality: 'Rissa',
+    addressRegion: 'Trøndelag',
+    addressCountry: 'NO',
+  },
+  areaServed: { '@type': 'Country', name: 'Norge' },
+  knowsAbout: ['Webdesign', 'Søkemotoroptimalisering', 'Vedlikehold av nettsider'],
+};
 ---
 
 <!doctype html>
@@ -21,15 +43,21 @@ const {
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
 
+    <link rel="canonical" href={canonical} />
+
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:site_name" content="Alohins Webz" />
     <meta property="og:locale" content="nb_NO" />
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
     <title>{title}</title>
+
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(business)} />
   </head>
   <body>
     <slot />
