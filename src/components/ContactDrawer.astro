@@ -7,14 +7,12 @@
 //
 //  Lukkes ved: Escape, klikk på overlay, eller lukk-knapp.
 // ============================================
-const FORMSPREE_ENDPOINT = 'https://formspree.io/f/mlgvokqd'; // ← Lim inn din Formspree URL her (se README)
 
 const email = 'post@alohins-webz.no';
 const phone = '+47 46 64 78 51';
 const phoneLink = '+4746647851';
 
-const formAction = FORMSPREE_ENDPOINT || `mailto:${email}`;
-const formMethod = FORMSPREE_ENDPOINT ? 'POST' : 'GET';
+const formAction = '/kontakt.php'; // public/kontakt.php sender skjemaet som e-post
 ---
 
 <div class="drawer" id="contact-drawer" aria-hidden="true">
@@ -73,7 +71,7 @@ const formMethod = FORMSPREE_ENDPOINT ? 'POST' : 'GET';
         </a>
       </div>
 
-      <form class="drawer__form" action={formAction} method={formMethod}>
+      <form class="drawer__form" action={formAction} method="POST">
         <div class="field">
           <label for="d-name" class="field__label">Navn <span class="field__req">*</span></label>
           <input id="d-name" name="name" type="text" required autocomplete="name" class="field__input" placeholder="Ditt navn" />
@@ -101,7 +99,6 @@ const formMethod = FORMSPREE_ENDPOINT ? 'POST' : 'GET';
         </div>
 
         <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" class="field__honeypot" aria-hidden="true" />
-        <input type="hidden" name="_subject" value="Ny henvendelse fra alohins-webz.no" />
 
         <button type="submit" class="drawer__submit">
           Send melding
@@ -110,7 +107,7 @@ const formMethod = FORMSPREE_ENDPOINT ? 'POST' : 'GET';
 
         <p class="drawer__note">
           Du får svar på e-post innen 24 timer.
-          Ingen videresending, ingen nyhetsbrev.
+          Ingen nyhetsbrev.
         </p>
 
         <p class="drawer__error" data-error hidden>
@@ -587,14 +584,9 @@ const formMethod = FORMSPREE_ENDPOINT ? 'POST' : 'GET';
     });
 
     // ——— AJAX form submission ———
-    // Hvis action peker på Formspree (https), send med fetch og vis success
-    // uten å forlate siden. Hvis action er mailto, la nettleseren håndtere det.
+    // Send med fetch og vis success uten å forlate siden.
     if (form && submitBtn && successBlock && errorBlock) {
       form.addEventListener('submit', async (e) => {
-        const action = form.getAttribute('action') || '';
-        // Mailto eller annet ikke-http → la nettleseren håndtere som vanlig
-        if (!action.startsWith('http')) return;
-
         e.preventDefault();
         errorBlock.hidden = true;
 
@@ -604,13 +596,16 @@ const formMethod = FORMSPREE_ENDPOINT ? 'POST' : 'GET';
 
         try {
           const formData = new FormData(form);
-          const response = await fetch(action, {
+          const response = await fetch(form.action, {
             method: 'POST',
             body: formData,
             headers: { Accept: 'application/json' },
           });
 
-          if (response.ok) {
+          // 200 alene er ikke nok: uten PHP ville serveren kunne levere filen som tekst
+          const result = await response.json().catch(() => null);
+
+          if (response.ok && result?.ok === true) {
             // Suksess — gjem skjema, vis takk-blokk
             form.hidden = true;
             successBlock.hidden = false;
