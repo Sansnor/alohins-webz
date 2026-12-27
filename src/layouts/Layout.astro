@@ -2,6 +2,7 @@
 import archivo from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
 import '../styles/global.css';
 import ContactDrawer from '../components/ContactDrawer.astro';
+import { campaign } from '../data/campaign';
 
 interface Props {
   title?: string;
@@ -59,6 +60,13 @@ const business = {
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
     <title>{title}</title>
+
+    <!-- Kampanje: kjøres før første visning, så prisene ikke blinker -->
+    <script is:inline define:vars={{ endsAt: campaign.endsAt }}>
+      if (Date.now() < Date.parse(endsAt)) {
+        document.documentElement.classList.add('campaign-active');
+      }
+    </script>
 
     <script type="application/ld+json" is:inline set:html={JSON.stringify(business)} />
   </head>
