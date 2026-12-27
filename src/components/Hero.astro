@@ -1,5 +1,11 @@
 ---
 // Ekte prosjekter i perspektiv. Lyskjeglen følger 45-graderssnittet i logoen.
+import { formatPrice, salePrice } from '../data/campaign';
+
+const packages = [
+  { price: 8900, label: 'inntil 5 sider' },
+  { price: 16900, label: 'inntil 12 sider' },
+];
 ---
 
 <section class="hero">
@@ -27,9 +33,17 @@
 
 <section class="strip" aria-label="Priser i korte trekk">
   <div class="container strip__inner">
-    <a href="#priser">fra <b class="num">4 900 kr</b> én side</a>
-    <a href="#priser">fra <b class="num">8 900 kr</b> inntil 5 sider</a>
-    <a href="#priser">fra <b class="num">16 900 kr</b> inntil 12 sider</a>
+    <!-- Skjules under kampanjen: ellers ville én side kostet mer enn fem -->
+    <a href="#priser" class="campaign-hidden">fra <b class="num">4 900 kr</b> én side</a>
+    {packages.map(({ price, label }) => (
+      <a href="#priser">
+        fra
+        <span class="campaign-only"><span class="sr-only">førpris</span> <s>{formatPrice(price)}</s></span>
+        <b class="num campaign-hidden">{formatPrice(price)}&nbsp;kr</b>
+        <b class="num campaign-only">{formatPrice(salePrice(price))}&nbsp;kr</b>
+        {label}
+      </a>
+    ))}
     <span>Svar innen 24 timer</span>
   </div>
 </section>
@@ -107,7 +121,7 @@
   }
   .strip b { margin-inline: 0.2em 0.3em; font-size: 1.875rem; line-height: 1; color: var(--color-accent-hover); }
   .strip a:hover { color: #fff; }
-  .strip span { margin-left: auto; }
+  .strip__inner > span { margin-left: auto; }
 
   @media (max-width: 860px) {
     .hero { background: linear-gradient(135deg, #05051c 52%, #0c0c50 52.1%, #05052a); }
@@ -118,6 +132,6 @@
     .screen--a { top: 24%; left: 10%; width: 100%; }
     .screen--b { top: 4%; left: -8%; }
     .strip__inner { display: grid; }
-    .strip span { margin: 0; }
+    .strip__inner > span { margin: 0; }
   }
 </style>

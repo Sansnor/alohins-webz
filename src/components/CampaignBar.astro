@@ -1,0 +1,25 @@
+---
+import { campaign } from '../data/campaign';
+---
+
+<a href="#priser" class="bar campaign-only">
+  <strong>{campaign.name}: {campaign.discountPercent}&nbsp;% på alle tre pakkene</strong>
+  <span>{campaign.endsLabel}</span>
+</a>
+
+<style>
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    column-gap: 0.4em;
+    padding: var(--space-3) var(--container-pad);
+    font-size: 0.9375rem;
+    line-height: 1.35;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+  .bar:hover { background: var(--color-accent-hover); }
+  .bar:focus-visible { outline-color: var(--color-on-accent); outline-offset: -4px; }
+  strong { font-weight: 700; }
+</style>
