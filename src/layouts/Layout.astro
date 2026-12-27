@@ -1,4 +1,5 @@
 ---
+import archivo from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
 import '../styles/global.css';
 import ContactDrawer from '../components/ContactDrawer.astro';
 
@@ -53,6 +54,8 @@ const business = {
     <meta property="og:site_name" content="Alohins Webz" />
     <meta property="og:locale" content="nb_NO" />
 
+    <link rel="preload" href={archivo} as="font" type="font/woff2" crossorigin />
+    <meta name="theme-color" content="#05051c" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
     <title>{title}</title>

@@ -1,5 +1,5 @@
 @import './tokens.css';
-@import '@fontsource-variable/geist/index.css';
+@import '@fontsource-variable/archivo/wdth.css';
 
 /* ============================================
    RESET
@@ -14,6 +14,8 @@
 }
 
 html {
+  color-scheme: dark;
+  scroll-padding-top: 6rem;
   -webkit-text-size-adjust: 100%;
   -moz-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -30,7 +32,6 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  font-feature-settings: 'cv11', 'ss03', 'ss04';
 }
 
 img,
@@ -83,7 +84,7 @@ p {
 
 ::selection {
   background-color: var(--color-accent);
-  color: var(--color-text-inverse);
+  color: var(--color-on-accent);
 }
 
 /* ============================================
@@ -91,7 +92,7 @@ p {
    ============================================ */
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid #fff;
   outline-offset: 3px;
   border-radius: var(--radius-sm);
 }
@@ -147,4 +148,49 @@ p {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ============================================
+   FELLES BYGGEKLOSSER
+   Smal, tung skrift og 45-graders snitt kommer fra logoen.
+   ============================================ */
+
+.display {
+  font-size: var(--text-h1);
+  font-stretch: 62%;
+  font-weight: 800;
+  line-height: 1.02;   /* plass til ringen i Å */
+  letter-spacing: -0.005em;
+  text-transform: uppercase;
+}
+
+.lead {
+  max-width: 36em;
+  margin-top: var(--space-6);
+  font-size: var(--text-body-lg);
+  color: var(--color-text-secondary);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0.75rem 1.625rem;
+  font-weight: 650;
+  border: 1px solid transparent;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              border-color var(--duration-fast) var(--ease-out);
+}
+.btn--primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn--primary:hover { background: var(--color-accent-hover); }
+.btn--ghost { border-color: var(--color-border-strong); color: #fff; }
+.btn--ghost:hover { border-color: #fff; }
+.btn--dark { background: var(--color-on-accent); color: #fff; }
+.btn--dark:hover { background: #14145a; }
+
+.num { font-stretch: 75%; font-weight: 750; letter-spacing: -0.02em; white-space: nowrap; }
+
+@media (max-width: 860px) {
+  :root { --nav-h: 76px; }
 }
