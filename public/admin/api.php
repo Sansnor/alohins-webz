@@ -32,6 +32,8 @@ function database(): PDO {
         CREATE TABLE IF NOT EXISTS offers (id INTEGER PRIMARY KEY, link TEXT UNIQUE, name TEXT, email TEXT, terms TEXT, state TEXT, reply TEXT, choice INTEGER, created TEXT, previous INTEGER REFERENCES offers(id));
         CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, offer INTEGER REFERENCES offers(id), at TEXT, event TEXT);
         CREATE TABLE IF NOT EXISTS documents (id INTEGER PRIMARY KEY, offer INTEGER REFERENCES offers(id), at TEXT, kind TEXT, pdf BLOB);");
+    $db->exec("CREATE TABLE IF NOT EXISTS notice_owner(id INTEGER PRIMARY KEY CHECK(id=1),email TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS notices(offer INTEGER PRIMARY KEY REFERENCES offers(id),state TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,due INTEGER NOT NULL DEFAULT 0);");
     return $db;
 }
 function query($sql, ...$values) {
@@ -114,6 +116,77 @@ function verifyCode($input) {
     cookieFor($token,$expiry);
     respond();
 }
+// A single destination for every offer, never taken from a customer submission.
+function ownerMailbox() {
+    $address=query('SELECT email FROM notice_owner WHERE id=1')->fetchColumn();
+    return $address && hash_equals(OWNER_SHA,hash('sha256',$address)) ? $address : null;
+}
+function ownerMail($subject,$body) {
+    $address=ownerMailbox();
+    if (!$address) return false;
+    $headers=['From'=>'Alohins Webz <'.FROM.'>','MIME-Version'=>'1.0',
+        'Content-Type'=>'text/plain; charset=UTF-8','Content-Transfer-Encoding'=>'base64',
+        'Auto-Submitted'=>'auto-generated'];
+    $title=mb_encode_mimeheader($subject,'UTF-8','B',"\r\n",9);
+    return mail($address,$title,chunk_split(base64_encode($body)),$headers,'-f'.FROM);
+}
+function replyNotice($r) {
+    $o=json_decode($r['terms'],true,32,JSON_THROW_ON_ERROR);
+    $answer=json_decode($r['reply'],true,32,JSON_THROW_ON_ERROR);
+    $id=(int)$r['id'];
+    $kr=static function($n){return number_format($n,0,',',' ').' kr';};
+    $lines=['Hei Oleg!','', $r['name'].' har sendt inn sitt valg for '.$o['project'].'.','',
+        'Avtale #'.$id,'Pakke: '.$o['plan'].' – '.$kr($o['base']).' ved lansering',
+        'Drift Start: '.($answer['choice']?'Ja':'Nei, kunden ordner driften selv')];
+    if ($answer['choice']) {
+        $free=$o['free'];
+        $lines[]='Gratisperiode: '.($free===0?'Ingen':($free===1?'1 måned':$free.' måneder').' fra lansering');
+        $lines[]='Drift: '.$kr($o['monthly']).'/mnd '.($free?'fra måned '.($free+1):'fra lansering');
+        $lines[]='Betaling for drift: '.(($o['settlement']??'')==='yearEnd'?'Etterskuddsvis ved årsslutt':'Månedlig');
+    }
+    $lines[]='';
+    $lines[]='Valget er lagret. Kontroller svaret før du klargjør avtalen for signering. Ingen signatur er avgitt.';
+    $lines[]='https://alohins-webz.no/admin/#avtale-'.$id;
+    return ownerMail('Nytt avtalesvar – '.$o['project'],implode("\r\n",$lines));
+}
+function deliverNotice($id) {
+    // Only one worker can claim a given reply, even during concurrent requests.
+    $now=time();
+    $claimed=query("UPDATE notices SET state='sending',attempts=attempts+1
+        WHERE offer=? AND state='pending' AND due<=?",$id,$now);
+    if (!$claimed->rowCount()) return;
+    $r=query('SELECT o.id,o.terms,o.name,o.reply,n.attempts FROM offers o JOIN notices n ON n.offer=o.id WHERE o.id=?',$id)->fetch();
+    try { $sent=replyNotice($r); } catch(Throwable $e) { $sent=false; }
+    $delay=[1=>60,2=>300,3=>1800,4=>3600][$r['attempts']]??0;
+    $state=$sent?'sent':($delay?'pending':'failed');
+    query('UPDATE notices SET state=?,due=? WHERE offer=?',$state,$sent?$now:$now+$delay,$id);
+}
+function processNotices($priority=null) {
+    // Notification failures must never revert a successfully recorded choice.
+    try {
+        if (!ownerMailbox()) return;
+        if ($priority!==null) deliverNotice($priority);
+        $id=query("SELECT offer FROM notices WHERE state='pending' AND due<=? ORDER BY due,offer LIMIT 1",time())->fetchColumn();
+        if ($id) deliverNotice($id);
+    } catch(Throwable $e) { error_log('Agreement notification processing incomplete'); }
+}
+// One-off provisioning. No account access, no selectable recipient, no data returned.
+function provisionNotice($input) {
+    global $db;
+    $email=address($input);
+    if(!hash_equals(OWNER_SHA,hash('sha256',$email))) respond();
+    $db->exec('BEGIN IMMEDIATE');
+    $insert=query('INSERT OR IGNORE INTO notice_owner(id,email) VALUES(1,?)',$email);
+    $created=$insert->rowCount();
+    if ($created) query("INSERT OR IGNORE INTO notices(offer) SELECT id FROM offers WHERE state='replied' AND reply IS NOT NULL");
+    $db->exec('COMMIT');
+    if($created) {
+        ownerMail('Test – e-postvarsler for avtalesvar',
+            "Hei Oleg!\r\n\r\nE-postvarsler for avtalesvar er aktivert. Når en kunde sender inn sitt valg, får du en egen melding med prosjekt, pris, driftsvalg og lenke til avtalen.\r\n\r\nDette er en test. Ingen kunde har sendt inn et svar som del av testen.\r\n\r\nhttps://alohins-webz.no/admin/");
+        processNotices();
+    }
+    respond();
+}
 function customer($action,$input) {
     global $db;
     $link=field($input,'token',64);
@@ -133,7 +206,10 @@ function customer($action,$input) {
     $answer=json_encode(compact('name','email','choice'),JSON_THROW_ON_ERROR);
     query("UPDATE offers SET state='replied',reply=? WHERE id=?",$answer,$r['id']);
     eventLog($r['id'],'replied');
+    query('INSERT OR IGNORE INTO notices(offer) VALUES(?)',$r['id']);
     $db->exec('COMMIT');
+    ignore_user_abort(true);
+    processNotices($r['id']);
     respond();
 }
 function office($action,$input) {
@@ -146,8 +222,9 @@ function office($action,$input) {
         respond();
     }
     if ($action==='list') {
+        processNotices();
         $db->beginTransaction();
-        $rows=query('SELECT * FROM offers ORDER BY id DESC')->fetchAll();
+        $rows=query('SELECT o.*,n.state AS notice FROM offers o LEFT JOIN notices n ON n.offer=o.id ORDER BY o.id DESC')->fetchAll();
         foreach ($rows as &$r) {
             $r['terms']=json_decode($r['terms'],true);
             $r['reply']=json_decode($r['reply']??'null',true);
@@ -155,7 +232,7 @@ function office($action,$input) {
             $r['docs']=query('SELECT id,at,kind FROM documents WHERE offer=? ORDER BY id DESC',$r['id'])->fetchAll();
         }
         $db->commit();
-        respond(['rows'=>$rows]);
+        respond(['rows'=>$rows,'notifications'=>ownerMailbox()!==null]);
     }
     if ($action==='download') {
         $doc=query('SELECT * FROM documents WHERE id=?',(int)($input['id']??0))->fetch();
@@ -236,6 +313,8 @@ try {
     $action=field($input,'action',20);
     if ($multipart!==($action==='upload')) reject(400);
     $db=database();
+    if ($action==='provisionNotice') provisionNotice($input);
+    if ($action==='open') processNotices();
     if ($action==='request') issueCode(address($input));
     if ($action==='verify') verifyCode($input);
     if (in_array($action,['open','reply'],true)) customer($action,$input);

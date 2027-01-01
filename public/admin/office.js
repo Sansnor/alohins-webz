@@ -7,6 +7,9 @@ const label=b=>b?'Ja, Drift Start':'Nei, egen drift';
 let rows=[],current=null,parentId=null,timer;
 const editor=$('editor');
 const feedback=t=>text('feedback',t);
+const requestedOffer=()=>location.hash.match(/^#avtale-([1-9][0-9]*)$/)?.[1];
+function clearRequest(){if(requestedOffer())history.replaceState(null,'',location.pathname)}
+window.addEventListener('hashchange',()=>{if(requestedOffer()&&!$('office').hidden)run(()=>refresh(requestedOffer()))()});
 function login(){
  clearTimeout(timer);timer=null;rows=[];current=null;parentId=null;
  $('office').hidden=$('logout').hidden=true;
@@ -64,12 +67,13 @@ function cards(){
 }
 for(const [k,v] of Object.entries(labels))if(!['upload','archived'].includes(k))$('filter').add(new Option(v,k));
 $('search').oninput=$('filter').onchange=cards;
-function overview(){current=null;screen('');cards()}
-async function refresh(id){
+function overview(){clearRequest();current=null;screen('');cards()}
+async function refresh(id=requestedOffer()){
  const data=await api('list');rows=data.rows;
  $('office').hidden=$('logout').hidden=false;$('login').hidden=true;
  if(!timer)timer=setTimeout(()=>location.reload(),3600000);
  text('count',new Set(rows.map(r=>r.email)).size+' kunder / '+rows.length+' avtaler');
+ text('notifyState',data.notifications?'E-postvarsler for nye avtalesvar er aktive.':'E-postvarsler er ikke konfigurert.');
  const r=rows.find(r=>r.id==id);if(r)await detail(r);else overview()
 }
 $('home').onclick=overview;$('refresh').onclick=run(()=>refresh(current?.id));
@@ -109,7 +113,7 @@ $('upload').onsubmit=run(async()=>{
  const {id}=await api('upload',params(),pdf);await refresh(id)
 });
 async function detail(r){
- current=r;screen('record');const o=r.terms,state=r.state,ref=await reference(o);
+ clearRequest();current=r;screen('record');const o=r.terms,state=r.state,ref=await reference(o);
  if(current!==r)return;
  const yes=r.choice==null?r.reply?.choice??null:!!Number(r.choice);
  const ready=r.choice!=null,expired=o.until<oslo();
@@ -118,6 +122,7 @@ async function detail(r){
  text('cost',o.plan+' · '+price(o.base)+' ved lansering');
  text('rateInfo',rate(o)+(atYearEnd(o)?' '+yearEndText(o):'')+' Med drift i 12 måneder blir samlet pris '+price(total(o,true))+'.');
  text('response',r.reply?'Svar fra '+r.reply.name+' · '+r.reply.email+' · '+label(yes)+'. Svaret er ikke en signatur.':ready?'Kontrollert manuelt · '+label(yes):'');
+ text('noticeStatus',({pending:'E-postvarsel venter på sending.',sending:'E-postvarsel under behandling.',sent:'Varsel sendt til e-posttjenesten.',failed:'E-postvarsel kunne ikke sendes. Svaret er lagret.'})[r.notice]||'');
  $('share').hidden=!r.link||state==='replied'||expired;
  $('link').value=r.link?home+'#v2.'+r.link:'';
  if(r.link)$('visit').href=$('link').value;else $('visit').removeAttribute('href');
