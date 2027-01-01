@@ -170,23 +170,6 @@ function processNotices($priority=null) {
         if ($id) deliverNotice($id);
     } catch(Throwable $e) { error_log('Agreement notification processing incomplete'); }
 }
-// One-off provisioning. No account access, no selectable recipient, no data returned.
-function provisionNotice($input) {
-    global $db;
-    $email=address($input);
-    if(!hash_equals(OWNER_SHA,hash('sha256',$email))) respond();
-    $db->exec('BEGIN IMMEDIATE');
-    $insert=query('INSERT OR IGNORE INTO notice_owner(id,email) VALUES(1,?)',$email);
-    $created=$insert->rowCount();
-    if ($created) query("INSERT OR IGNORE INTO notices(offer) SELECT id FROM offers WHERE state='replied' AND reply IS NOT NULL");
-    $db->exec('COMMIT');
-    if($created) {
-        ownerMail('Test – e-postvarsler for avtalesvar',
-            "Hei Oleg!\r\n\r\nE-postvarsler for avtalesvar er aktivert. Når en kunde sender inn sitt valg, får du en egen melding med prosjekt, pris, driftsvalg og lenke til avtalen.\r\n\r\nDette er en test. Ingen kunde har sendt inn et svar som del av testen.\r\n\r\nhttps://alohins-webz.no/admin/");
-        processNotices();
-    }
-    respond();
-}
 function customer($action,$input) {
     global $db;
     $link=field($input,'token',64);
@@ -313,7 +296,6 @@ try {
     $action=field($input,'action',20);
     if ($multipart!==($action==='upload')) reject(400);
     $db=database();
-    if ($action==='provisionNotice') provisionNotice($input);
     if ($action==='open') processNotices();
     if ($action==='request') issueCode(address($input));
     if ($action==='verify') verifyCode($input);
