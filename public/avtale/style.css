@@ -38,6 +38,12 @@ li::marker{color:var(--accent);font-weight:700}
 small,.hint,footer{font-size:.93rem}
 footer{padding:28px 0;border-top:1px solid var(--line);margin-top:64px}
 #info{margin-bottom:38px}
+#changes{margin:0 0 clamp(28px,4vw,48px)}
+#changes h2{margin:0 0 8px}
+#changes p{margin:0}
+#changeList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;margin-top:17px}
+#changeList>div{padding:20px;background:var(--panel);border:1px solid var(--line);border-radius:15px}
+#changeList h3{font-size:1.12rem;color:var(--accent);margin:0 0 10px;letter-spacing:normal}
 fieldset{margin:0;padding:0;border:none;min-width:0}
 .option,.check{display:flex;align-items:flex-start;gap:12px;font-weight:400}
 .option{cursor:pointer;color:var(--text);border:1px solid var(--line);padding:20px;border-radius:15px;margin-top:14px}

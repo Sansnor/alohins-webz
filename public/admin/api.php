@@ -35,6 +35,8 @@ function database(): PDO {
     $db->exec("CREATE TABLE IF NOT EXISTS notice_owner(id INTEGER PRIMARY KEY CHECK(id=1),email TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS notices(offer INTEGER PRIMARY KEY REFERENCES offers(id),state TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,due INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS receipts(offer INTEGER PRIMARY KEY REFERENCES offers(id),state TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,due INTEGER NOT NULL DEFAULT 0);");
+    $db->exec("CREATE TABLE IF NOT EXISTS offer_revisions (
+        offer INTEGER PRIMARY KEY REFERENCES offers(id), original TEXT NOT NULL, notes TEXT NOT NULL)");
     return $db;
 }
 function query($sql, ...$values) {
@@ -376,16 +378,55 @@ function processNotices($priority=null) {
         } catch(Throwable $e) { error_log('Agreement notification processing incomplete'); }
     }
 }
+// One-time data migration. Only the exact, unanswered draft may be revised.
+// Save the original together with the additions, retaining the invitation and all prices.
+function migrateScope(PDO $db) {
+    $q = $db->query("SELECT terms FROM offers WHERE id=1 AND state IN ('active','sent')
+        AND reply IS NULL AND choice IS NULL AND link IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM documents WHERE offer=1)
+        AND NOT EXISTS (SELECT 1 FROM offer_revisions WHERE offer=1)");
+    $original = $q->fetchColumn();
+    $q->closeCursor();
+    if (!$original) return;
+    $o = json_decode($original,true,32,JSON_THROW_ON_ERROR);
+    if (hash('sha256',json_encode($o,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)) !==
+        '784f65047b84b4b38dacda66b0fce802e4cb3819267ea7174908a12c39fd5597') return;
+    $notes = [
+        'Skjema for sliping' => 'Et eget skjema for sliping inngår i prisen. Besøkende kan skrive type og antall kniver eller sakser i meldingen. Kunden får forespørselen på e-post og bekrefter selv levering og henting.',
+        'Lyd og video' => 'Kunden kan selv legge til lydklipp og video i innlegg. Opplæringen omfatter også hvordan større videoer kan vises via lenker fra eksterne videotjenester.',
+        'Sikkerhetskopi ved avslutning' => 'Før nedleggelse eller overgang til egen drift får kunden en komplett sikkerhetskopi av nettstedets filer og database med innhold, medier og design. Leverandøren viser hvordan kopien lagres lokalt. Eksterne medier følger med som lenker. Tredjepartslisenser gjelder fortsatt.'
+    ];
+    $o['scope'] .= "\n".$notes['Skjema for sliping'];
+    $o['migration'] .= "\n\n".$notes['Lyd og video']."\n\n".$notes['Sikkerhetskopi ved avslutning'];
+    $new = terms($o);
+    $db->beginTransaction();
+    $update=query("UPDATE offers SET terms=? WHERE id=1 AND terms=? AND state IN ('active','sent')
+        AND reply IS NULL AND choice IS NULL AND link IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM documents WHERE offer=1)
+        AND NOT EXISTS (SELECT 1 FROM offer_revisions WHERE offer=1)",$new,$original);
+    if ($update->rowCount()===1) {
+        query('INSERT INTO offer_revisions(offer,original,notes) VALUES(1,?,?)',$original,json_encode($notes,JSON_THROW_ON_ERROR));
+        eventLog(1,'scopeUpdated');
+    }
+    $db->commit();
+}
 function customer($action,$input) {
     global $db;
     $link=field($input,'token',64);
     if (strlen($link)!==64) reject(404);
+    if (query('SELECT 1 FROM offers WHERE id=1 AND link=?',$link)->fetchColumn()) migrateScope($db);
     if ($action==='reply') $db->exec('BEGIN IMMEDIATE');
     $r=query("SELECT * FROM offers WHERE link=? AND state IN ('active','sent','replied')",$link)->fetch();
     if (!$r) reject(404);
     $o=json_decode($r['terms'],true);
-    if ($action==='open') respond(['offer'=>$o,'answered'=>$r['state']==='replied']);
-    // A customer must have seen the payment terms currently on file.
+    $notes=query('SELECT notes FROM offer_revisions WHERE offer=?',$r['id'])->fetchColumn();
+    if ($action==='open') {
+        $data=['offer'=>$o,'answered'=>$r['state']==='replied'];
+        if ($notes) $data['changes']=json_decode($notes,true);
+        respond($data);
+    }
+    // Reject submissions from a tab opened before the revision.
+    if ($notes && ($input['revision']??null)!==1) reject(412);
     if (($input['settlement']??null)!==($o['settlement']??null)) reject(412);
     $name=field($input,'name',90);
     $email=address($input);
@@ -410,6 +451,7 @@ function requireOffice() {
 function office($action,$input) {
     global $db;
     $sid=requireOffice();
+    if (in_array($action,['list','transition','settlement','upload'],true)) migrateScope($db);
     if ($action==='testMail') sendTestLetters($input);
     if ($action==='logout') {
         query('DELETE FROM sessions WHERE digest=?',$sid);
@@ -453,6 +495,8 @@ function office($action,$input) {
     } else {
         if (!$r || $r['state']!==($input['state']??'')) reject(409);
         $o=json_decode($r['terms'],true,32,JSON_THROW_ON_ERROR);
+        if (in_array($action,['transition','settlement'],true) && ($input['revision']??null)!==1 &&
+            query('SELECT 1 FROM offer_revisions WHERE offer=?',$id)->fetchColumn()) reject(409);
         if (in_array($action,['transition','settlement'],true) &&
             ($input['settlement']??null)!==($o['settlement']??null)) reject(409);
         if ($action==='settlement') {

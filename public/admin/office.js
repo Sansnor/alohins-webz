@@ -153,7 +153,7 @@ editor.onsubmit=run(async()=>{
  const {id}=await api('create',{id:parentId,terms:t,name:editor.elements.client.value.trim(),email:editor.elements.address.value.trim()});
  editor.reset();await refresh(id)
 });
-function params(){return {id:current.id,state:current.state,settlement:current.terms.settlement}}
+function params(){return {id:current.id,state:current.state,settlement:current.terms.settlement,revision:current.events.some(e=>e.event==='scopeUpdated')?1:undefined}}
 async function move(next,extra={}){
  const {id}=await api('transition',{...params(),next,...extra});await refresh(id)
 }
@@ -209,7 +209,7 @@ async function detail(r){
  $('sign').hidden=!['ready','signing'].includes(state);
  $('archive').hidden=state==='archived';$('upload').reset();
  text('fileLabel',state==='signing'?'Last opp signert PDF fra Posten (maks 5 MB)':'Legg ved PDF (maks 5 MB)');
- $('history').replaceChildren();for(const h of r.events)node($('history'),'li',date(h.at)+' · '+({yearEnd:'Drift betales ved årsslutt',monthly:'Drift betales månedlig'}[h.event]||labels[h.event]));
+ $('history').replaceChildren();for(const h of r.events)node($('history'),'li',date(h.at)+' · '+({scopeUpdated:'Leveransen er presisert · samme pris og kundelenke',yearEnd:'Drift betales ved årsslutt',monthly:'Drift betales månedlig'}[h.event]||labels[h.event]));
  text('previousId',r.previous?'Basert på avtale #'+r.previous:'');
  const docs=$('documents');docs.replaceChildren();
  for(const d of r.docs){

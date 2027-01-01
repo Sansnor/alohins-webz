@@ -1,5 +1,5 @@
 'use strict';
-let token=null,offer,ref,choice=null,busy=false,done=false;
+let token=null,revision,offer,ref,choice=null,busy=false,done=false;
 const form=$('reply');
 function stale(){return offer.until<oslo()}
 function render(){
@@ -47,6 +47,13 @@ async function openOffer(input){
   const data=token?await requestOffer('open'):null;
   if(data?.answered){text('error','Et svar er allerede registrert. Kontakt Oleg hvis du vil endre valget.');return}
   const parsed=data?validate(data.offer):await readOffer(input);
+  revision=data?.changes?1:undefined;
+  $('changes').hidden=!revision;
+  const list=$('changeList');list.replaceChildren();
+  for(const [i,[title,description]] of Object.entries(data?.changes||{}).entries()){
+    const item=node(list,'div');
+    node(item,'h3',title);node(item,'p',description+(i===0?' Nettbetaling og automatisk timebestilling inngår ikke.':''));
+  }
   await displayOffer(parsed);
  }catch{text('error','Lenken kunne ikke bekreftes. Bruk hele lenken fra Oleg i en oppdatert nettleser, eller be om en ny.')}
 }
@@ -71,7 +78,7 @@ form.onsubmit=async e=>{
  text('status','Sender valget …');
  try{
   if(token){
-   if(!(await requestOffer('reply',{name,email,choice,settlement:offer.settlement,read:$('confirm').checked})).ok)throw Error();
+   if(!(await requestOffer('reply',{name,email,choice,revision,settlement:offer.settlement,read:$('confirm').checked})).ok)throw Error();
   }else{
   const res=await fetch('/kontakt.php',{method:'POST',headers:{Accept:'application/json'},body,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});
   if(!res.ok||(await res.json()).ok!==true)throw Error();
@@ -81,7 +88,7 @@ form.onsubmit=async e=>{
   if(token)node($('sentChoice'),'span',' Vi sender en bekreftelse til '+email+'.');
   $('sent').hidden=false;$('sent').focus();
  }catch(err){
-  if(err.message==='412'){text('status','Betalingsvilkårene er endret. Åpne lenken fra Oleg på nytt og les vilkårene før du svarer.');return}
+  if(err.message==='412'){text('status','Avtaleutkastet er oppdatert. Åpne lenken fra Oleg på nytt og les vilkårene før du svarer.');return}
   if(err.message==='409'){text('status','Kontroller at du bruker samme e-postadresse som i tilbudet. Hvis du har svart tidligere, kontakt Oleg.');return}
   text('status','Vi kunne ikke bekrefte sendingen. Ta kontakt med Oleg og oppgi '+ref+'.');
   $('manual').href='mailto:post@alohins-webz.no?subject='+encodeURIComponent('Driftsvalg '+ref)+'&body='+encodeURIComponent(message+'\n'+name+'\n'+email);
