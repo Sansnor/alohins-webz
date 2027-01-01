@@ -7,12 +7,22 @@ function render(){
  const rows=$('rows');rows.replaceChildren();
  const row=(a,b)=>{const r=node(rows,'div');node(r,'span',a);node(r,'b',b)};
  if(o.base<o.regular){row('Ordinær pris',price(o.regular));row('Rabatt','−'+price(o.regular-o.base))}
- if(choice===true){
+ const annual=atYearEnd(o);
+ $('settlement').hidden=!annual||choice===false;
+ if(annual){
+  text('priceLabel','Ved lansering');
+  text('launch','Kun utvikling. Betalingsfrist 14 dager.');
+  text('driftPrice',rate(o));
+  text('payWhen',yearEndText(o)+' Ved oppsigelse gjøres det opp når driften avsluttes.');
+ }
+ if(annual&&choice===true){
+  row('Drift i de første 12 månedene',price(total(o,true)-o.base));
+ }else if(choice===true){
   if(o.free)row(o.free===1?'Første måned':'Måned 1–'+o.free,'0 kr');
   row('Fra måned '+(o.free+1),price(o.monthly)+'/mnd');
  }else row('Drift Start',choice===null?'Velg drift':'Ikke valgt');
- row('Første 12 måneder',choice===null?'–':price(total(o,choice)));
- text('note',choice===null?'Velg drift for å se samlet pris.':choice?'Ved sammenhengende drift. Du betaler måned for måned etter eventuell gratisperiode.':'Kun utvikling. Webhotell og domene avtales separat.');
+ row(annual?'Totalt første 12 måneder':'Første 12 måneder',choice===null?'–':price(total(o,choice)));
+ text('note',choice===null?'Velg drift for å se samlet pris.':choice&&annual?'Summen gjelder 12 måneder fra lansering. Beløpet for drift ved første årsskifte avhenger av lanseringsdatoen.':choice?'Ved sammenhengende drift. Du betaler måned for måned etter eventuell gratisperiode.':'Kun utvikling. Webhotell og domene avtales separat.');
  paper(o,ref,choice,form.elements.name.value.trim(),form.elements.email.value.trim());
  $('submit').disabled=busy||done||stale();
  if(stale())text('status','Prisfristen er passert. Be Oleg bekrefte prisen skriftlig før du går videre.');
@@ -22,7 +32,7 @@ async function displayOffer(parsed){
   form.reset();$('invite').value='';
   text('ref',offer.plan+'   /   '+ref);text('project',offer.project);
   text('info',offer.domain+'   /   Pris ved signering senest '+displayDate(offer.until));
-  text('rate',rate(offer));text('base',price(offer.base));render();
+  text('rate',rate(offer)+(atYearEnd(offer)?' Du betaler etterskuddsvis ved årsslutt.':''));text('base',price(offer.base));render();
   $('start').hidden=true;$('offer').hidden=false;
 }
 async function requestOffer(action,fields={}){
@@ -55,13 +65,13 @@ form.onsubmit=async e=>{
  const data=new FormData(form),name=data.get('name').trim(),email=data.get('email').trim();
  if(!name){text('status','Fyll ut navnet ditt.');return}
  const answer=choice?'Ja, Drift Start':'Nei, egen drift';
- const message=['Driftsvalg før signering. Kontroller avsender og referanse mot originaltilbudet.',ref,offer.project,answer,'Fastpris '+price(offer.base),choice?rate(offer):'Eget webhotell avtales.','Første 12 måneder hos Alohins Webz: '+price(total(offer,choice)), 'Ingen signatur er avgitt.'].join('\n');
+ const message=['Driftsvalg før signering. Kontroller avsender og referanse mot originaltilbudet.',ref,offer.project,answer,'Fastpris '+price(offer.base),choice?rate(offer)+(atYearEnd(offer)?' '+yearEndText(offer):''):'Eget webhotell avtales.','Første 12 måneder hos Alohins Webz: '+price(total(offer,choice)), 'Ingen signatur er avgitt.'].join('\n');
  const body=new URLSearchParams({name,email,message});
  busy=true;for(const el of form.elements)el.disabled=true;
  text('status','Sender valget …');
  try{
   if(token){
-   if(!(await requestOffer('reply',{name,email,choice,read:$('confirm').checked})).ok)throw Error();
+   if(!(await requestOffer('reply',{name,email,choice,settlement:offer.settlement,read:$('confirm').checked})).ok)throw Error();
   }else{
   const res=await fetch('/kontakt.php',{method:'POST',headers:{Accept:'application/json'},body,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});
   if(!res.ok||(await res.json()).ok!==true)throw Error();
@@ -69,6 +79,7 @@ form.onsubmit=async e=>{
   done=true;form.hidden=true;$('manual').hidden=true;text('status','');
   text('sentChoice',answer+' · '+ref);$('sent').hidden=false;$('sent').focus();
  }catch(err){
+  if(err.message==='412'){text('status','Betalingsvilkårene er endret. Åpne lenken fra Oleg på nytt og les vilkårene før du svarer.');return}
   if(err.message==='409'){text('status','Kontroller at du bruker samme e-postadresse som i tilbudet. Hvis du har svart tidligere, kontakt Oleg.');return}
   text('status','Vi kunne ikke bekrefte sendingen. Ta kontakt med Oleg og oppgi '+ref+'.');
   $('manual').href='mailto:post@alohins-webz.no?subject='+encodeURIComponent('Driftsvalg '+ref)+'&body='+encodeURIComponent(message+'\n'+name+'\n'+email);

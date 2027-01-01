@@ -64,6 +64,10 @@ function terms($a) {
     $date=DateTimeImmutable::createFromFormat('!Y-m-d',$o['until']);
     if (!$date || $date->format('Y-m-d')!==$o['until'] || $o['free']>12 || $o['base']>$o['regular']) reject(422);
     foreach(['scope','migration'] as $k) $o[$k]=field($a,$k,2000,true);
+    if (array_key_exists('settlement',$a)) {
+        if ($a['settlement']!=='yearEnd') reject(422);
+        $o['settlement']='yearEnd';
+    }
     return json_encode($o,JSON_THROW_ON_ERROR);
 }
 function eventLog($id,$event) {
@@ -119,6 +123,8 @@ function customer($action,$input) {
     if (!$r) reject(404);
     $o=json_decode($r['terms'],true);
     if ($action==='open') respond(['offer'=>$o,'answered'=>$r['state']==='replied']);
+    // A customer must have seen the payment terms currently on file.
+    if (($input['settlement']??null)!==($o['settlement']??null)) reject(412);
     $name=field($input,'name',90);
     $email=address($input);
     $choice=$input['choice']??null;
@@ -172,7 +178,21 @@ function office($action,$input) {
         eventLog($id,'draft');
     } else {
         if (!$r || $r['state']!==($input['state']??'')) reject(409);
-        if ($action==='upload') {
+        $o=json_decode($r['terms'],true,32,JSON_THROW_ON_ERROR);
+        if (in_array($action,['transition','settlement'],true) &&
+            ($input['settlement']??null)!==($o['settlement']??null)) reject(409);
+        if ($action==='settlement') {
+            // Adjust only an unsent draft. Keep the same link and log the revision.
+            $next=$input['next']??'';
+            if (!in_array($r['state'],['draft','active'],true) || $r['reply']!==null ||
+                $r['choice']!==null || !in_array($next,['yearEnd','monthly'],true) ||
+                $next===($o['settlement']??'monthly') ||
+                query('SELECT 1 FROM documents WHERE offer=?',$id)->fetchColumn()) reject(409);
+            if ($next==='yearEnd') $o['settlement']=$next;
+            else unset($o['settlement']);
+            query('UPDATE offers SET terms=? WHERE id=?',terms($o),$id);
+            eventLog($id,$next);
+        } elseif ($action==='upload') {
             $file=$_FILES['pdf']??[];
             if (($file['error']??1)!==UPLOAD_ERR_OK || $file['size']>5242880 || !is_uploaded_file($file['tmp_name'])) reject(422);
             $pdf=file_get_contents($file['tmp_name']);

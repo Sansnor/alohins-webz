@@ -73,7 +73,7 @@ async function refresh(id){
  const r=rows.find(r=>r.id==id);if(r)await detail(r);else overview()
 }
 $('home').onclick=overview;$('refresh').onclick=run(()=>refresh(current?.id));
-function populate(o){for(const k of keys)editor.elements[k].value=o[k]??'';estimate()}
+function populate(o){editor.elements.annual.checked=atYearEnd(o);for(const k of keys)editor.elements[k].value=o[k]??'';estimate()}
 function edit(r){
  parentId=r?.id;current=null;screen('editor');editor.reset();editor.querySelector('details').open=false;
  editor.elements.client.value=r?.name||'';editor.elements.address.value=r?.email||'';
@@ -85,7 +85,7 @@ $('restore').onclick=run(async()=>{
  populate(o);$('previous').value='';feedback('Tilbud hentet · '+await reference(o)+'. Kontroller navn og e-post før lagring.');
 });
 function values(){
- const o={};for(const k of keys){const el=editor.elements[k];o[k]=el.type==='number'?el.valueAsNumber:el.value.trim()}return o;
+ const o=editor.elements.annual.checked?{settlement:'yearEnd'}:{};for(const k of keys){const el=editor.elements[k];o[k]=el.type==='number'?el.valueAsNumber:el.value.trim()}return o;
 }
 function estimate(){const o=values();text('estimate',isFinite(total(o,true))?price(total(o,true))+' første år med drift':'')}
 editor.oninput=estimate;
@@ -94,7 +94,7 @@ editor.onsubmit=run(async()=>{
  const {id}=await api('create',{id:parentId,terms:t,name:editor.elements.client.value.trim(),email:editor.elements.address.value.trim()});
  editor.reset();await refresh(id)
 });
-function params(){return {id:current.id,state:current.state}}
+function params(){return {id:current.id,state:current.state,settlement:current.terms.settlement}}
 async function move(next,extra={}){
  const {id}=await api('transition',{...params(),next,...extra});await refresh(id)
 }
@@ -116,13 +116,20 @@ async function detail(r){
  text('state','#'+r.id+' / '+labels[state]);text('title',o.project);text('who',r.name+' · '+r.email);
  text('key',ref+' · '+(expired?'Prisfrist utløpt ':'Prisfrist ')+displayDate(o.until));
  text('cost',o.plan+' · '+price(o.base)+' ved lansering');
- text('rateInfo',rate(o)+' Med drift i 12 måneder blir samlet pris '+price(total(o,true))+'.');
+ text('rateInfo',rate(o)+(atYearEnd(o)?' '+yearEndText(o):'')+' Med drift i 12 måneder blir samlet pris '+price(total(o,true))+'.');
  text('response',r.reply?'Svar fra '+r.reply.name+' · '+r.reply.email+' · '+label(yes)+'. Svaret er ikke en signatur.':ready?'Kontrollert manuelt · '+label(yes):'');
  $('share').hidden=!r.link||state==='replied'||expired;
  $('link').value=r.link?home+'#v2.'+r.link:'';
  if(r.link)$('visit').href=$('link').value;else $('visit').removeAttribute('href');
  $('buttons').replaceChildren();
  const button=(t,fn)=>{const b=node($('buttons'),'button',t);b.onclick=run(fn);return b};
+ if(!expired&&['draft','active'].includes(state)&&r.docs.length===0){
+  const annual=atYearEnd(o),next=annual?'monthly':'yearEnd';
+  button(annual?'Bytt til månedlig betaling':'Velg betaling ved årsslutt',async()=>{
+   if(!confirm('Endre betalingsvilkårene for '+o.project+' til '+(annual?'månedlig betaling':'etterskuddsbetaling ved årsslutt')+'? Bruk bare før lenken er sendt. Ingen melding sendes.'))return;
+   const {id}=await api('settlement',{...params(),next});await refresh(id);
+  }).className='secondary';
+ }
  if(!expired&&state==='draft')button('Aktiver kundelenke',()=>move('active'));
  if(!expired&&state==='active')button('Merk lenke som sendt',()=>move('sent'));
  if(!expired&&state==='ready')button('Merk som sendt via Posten',()=>{if(confirm('Har du allerede sendt PDF-en via Posten?'))return move('signing')});
@@ -133,7 +140,7 @@ async function detail(r){
  $('sign').hidden=!['ready','signing'].includes(state);
  $('archive').hidden=state==='archived';$('upload').reset();
  text('fileLabel',state==='signing'?'Last opp signert PDF fra Posten (maks 5 MB)':'Legg ved PDF (maks 5 MB)');
- $('history').replaceChildren();for(const h of r.events)node($('history'),'li',date(h.at)+' · '+labels[h.event]);
+ $('history').replaceChildren();for(const h of r.events)node($('history'),'li',date(h.at)+' · '+({yearEnd:'Drift betales ved årsslutt',monthly:'Drift betales månedlig'}[h.event]||labels[h.event]));
  text('previousId',r.previous?'Basert på avtale #'+r.previous:'');
  const docs=$('documents');docs.replaceChildren();
  for(const d of r.docs){
