@@ -136,15 +136,38 @@ function receiptParts($plain,$html,$logo,$cid) {
         .$part('image/png',$logo)."--$inner--\r\n--$outer--\r\n";
     return ['multipart/alternative; boundary="'.$outer.'"',$body];
 }
-function receiptHtml($cid,$first,$project,$package,$amount,$payment,$support,$details,$next,$terms) {
+function agreementHtml($cid,$first,$project,$package,$amount,$payment,$support,$details,$next,$terms,$ownerOffer=null,$client="") {
     $escape=static function($s){return htmlspecialchars($s,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');};
     [$first,$project,$package,$amount,$payment,$support,$details,$next,$terms]=array_map($escape,
         [$first,$project,$package,$amount,$payment,$support,$details,$next,$terms]);
     $amount=str_replace(' ','&nbsp;',$amount);
+    $details=nl2br($details,false);
+    $owner=$ownerOffer!==null;
+    $label=$owner?'Nytt avtalesvar':'Bekreftelse';
+    $title=$owner?'Nytt avtalesvar':'Vi har mottatt ditt valg';
+    $intro=$owner
+        ? '<strong>'.$escape($client).'</strong> har sendt inn sitt valg for <strong>'.$project.'</strong>.'
+        : 'Takk for svaret! Jeg har registrert valget ditt for <strong>'.$project.'</strong>.';
+    $heading=$owner?'Neste steg':'Hva skjer nå<span style="color:#f57900">?</span>';
+    if ($owner) {
+        $id=(int)$ownerOffer;
+        $footer=<<<HTML
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:20px">
+<tr><td align="center" bgcolor="#ff8a22" style="border-radius:8px;mso-padding-alt:14px 22px">
+<a href="https://alohins-webz.no/admin/#avtale-$id" style="display:inline-block;padding:14px 22px;color:#05051c;font:bold 16px/21px Arial,sans-serif;text-decoration:none;border-radius:8px">Åpne avtale #$id</a>
+</td></tr></table>
+<p style="margin:12px 0 0;font:14px/21px Arial,sans-serif;color:#53546c">Logg inn i avtalearkivet for å se svaret.</p>
+HTML;
+    } else {
+        $footer=<<<HTML
+<p style="margin:0 0 22px">Gi meg gjerne beskjed hvis noe er feil.</p>
+<p style="margin:0">Med vennlig hilsen<br><strong style="color:#0c0c34">Oleg Alohin</strong><br><a href="https://alohins-webz.no/" style="color:#904000;text-decoration:underline">Alohins Webz</a></p>
+HTML;
+    }
     return <<<HTML
 <!doctype html>
 <html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vi har mottatt ditt valg – $project</title>
+<title>$title – $project</title>
 <style>
 @media screen and (max-width:480px){
   .side{padding-left:20px!important;padding-right:20px!important}
@@ -158,14 +181,12 @@ function receiptHtml($cid,$first,$project,$package,$amount,$payment,$support,$de
 <tr><td class="edge" align="center" style="padding:26px 10px">
 <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="max-width:600px;table-layout:fixed;border-radius:14px;font-family:Arial,Helvetica,sans-serif">
-<tr><td bgcolor="#05051c" class="side" style="padding:20px 36px;border-radius:14px 14px 0 0;border-bottom:3px solid #f57900">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>
-<td width="124"><img src="cid:$cid" width="124" height="55" alt="Alohins Webz" style="display:block;border:0;color:#ffffff;font:bold 16px Arial,sans-serif"></td>
-<td align="right" valign="middle" style="font:bold 11px Arial,sans-serif;letter-spacing:1.5px;color:#ff8a22">BEKREFTELSE</td>
-</tr></table></td></tr>
+<tr><td style="padding:0;font-size:0;line-height:0;border-radius:14px 14px 0 0">
+<img src="cid:$cid" width="600" alt="Alohins Webz – $label" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:14px 14px 0 0;color:#0c0c34;font:bold 16px/24px Arial,sans-serif">
+</td></tr>
 <tr><td class="side" align="left" style="padding:30px 36px 32px;font:16px/24px Arial,Helvetica,sans-serif;color:#292942;overflow-wrap:anywhere;word-wrap:break-word">
 <h1 style="margin:0 0 12px;font:bold 29px/35px Arial,sans-serif;letter-spacing:-0.6px;color:#0c0c34">Hei $first<span style="color:#f57900">!</span></h1>
-<p style="margin:0 0 22px">Takk for svaret! Jeg har registrert valget ditt for <strong style="color:#0c0c34">$project</strong>.</p>
+<p style="margin:0 0 22px">$intro</p>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f4f5fb" style="border-radius:10px;table-layout:fixed">
 <tr><td class="summary" style="padding:20px 22px;font:15px/22px Arial,sans-serif;color:#41415c">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>
@@ -177,24 +198,25 @@ function receiptHtml($cid,$first,$project,$package,$amount,$payment,$support,$de
 <strong style="font:bold 17px/23px Arial,sans-serif;color:#0c0c34">$support</strong>
 <p style="margin:6px 0 0">$details</p></div>
 </td></tr></table>
-<h2 style="margin:24px 0 8px;font:bold 19px/25px Arial,sans-serif;color:#0c0c34">Hva skjer nå<span style="color:#f57900">?</span></h2>
+<h2 style="margin:24px 0 8px;font:bold 19px/25px Arial,sans-serif;color:#0c0c34">$heading</h2>
 <p style="margin:0 0 12px">$next</p>
 <p style="margin:0 0 16px">$terms</p>
-<p style="margin:0 0 22px">Gi meg gjerne beskjed hvis noe er feil.</p>
-<p style="margin:0">Med vennlig hilsen<br><strong style="color:#0c0c34">Oleg Alohin</strong><br><a href="https://alohins-webz.no/" style="color:#904000;text-decoration:underline">Alohins Webz</a></p>
+$footer
 </td></tr></table>
 <!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table></body></html>
 HTML;
 }
-function agreementMail($address,$subject,$body,$html=null,$cid=null) {
+function agreementMail($address,$subject,$body,$html,$cid,bool $owner) {
     if (!$address || !filter_var($address,FILTER_VALIDATE_EMAIL) ||
         preg_match('/[\r\n,;]/',$address) || preg_match('/[\r\n]/',$subject)) return false;
     $headers=['From'=>'Alohins Webz <'.FROM.'>','MIME-Version'=>'1.0',
         'Content-Type'=>'text/plain; charset=UTF-8','Content-Transfer-Encoding'=>'base64',
         'Auto-Submitted'=>'auto-generated'];
     $title=mb_encode_mimeheader($subject,'UTF-8','B',"\r\n",9);
-    $logo=$html!==null ? @file_get_contents(__DIR__.'/../avtale/mail-logo.png') : false;
+    // Gmail may invert HTML background colors independently of images.
+    // Keep the logo, header background and accent in one opaque, inline banner.
+    $logo=@file_get_contents(__DIR__.'/../avtale/'.($owner?'mail-owner.png':'mail-customer.png'));
     if ($logo && $cid) {
         [$headers['Content-Type'],$message]=receiptParts($body,$html,$logo,$cid);
         unset($headers['Content-Transfer-Encoding']);
@@ -208,19 +230,35 @@ function replyNotice($r) {
     $answer=json_decode($r['reply'],true,32,JSON_THROW_ON_ERROR);
     $id=(int)$r['id'];
     $kr=static function($n){return number_format($n,0,',',' ').' kr';};
+    $yes=$answer['choice'];
+    $amount=$kr($o['base']);
+    $support=$yes?'Drift Start valgt':'Egen drift valgt';
+    $payment='Faktureres ved lansering med 14 dagers betalingsfrist.';
     $lines=['Hei Oleg!','', $r['name'].' har sendt inn sitt valg for '.$o['project'].'.','',
-        'Avtale #'.$id,'Pakke: '.$o['plan'].' – '.$kr($o['base']).' ved lansering',
-        'Drift Start: '.($answer['choice']?'Ja':'Nei, kunden ordner driften selv')];
-    if ($answer['choice']) {
+        'Avtale #'.$id,'Pakke: '.$o['plan'].' – '.$amount.' ved lansering',
+        'Drift Start: '.($yes?'Ja':'Nei, kunden ordner driften selv')];
+    if ($yes) {
         $free=$o['free'];
-        $lines[]='Gratisperiode: '.($free===0?'Ingen':($free===1?'1 måned':$free.' måneder').' fra lansering');
-        $lines[]='Drift: '.$kr($o['monthly']).'/mnd '.($free?'fra måned '.($free+1):'fra lansering');
-        $lines[]='Betaling for drift: '.(($o['settlement']??'')==='yearEnd'?'Etterskuddsvis ved årsslutt':'Månedlig');
+        $period=$free===0?'Ingen':($free===1?'1 måned':$free.' måneder').' fra lansering';
+        $price=$kr($o['monthly']).'/mnd '.($free?'fra måned '.($free+1):'fra lansering');
+        $schedule=($o['settlement']??'')==='yearEnd'?'Etterskuddsvis ved årsslutt':'Månedlig';
+        $lines[]='Gratisperiode: '.$period;
+        $lines[]='Drift: '.$price;
+        $lines[]='Betaling for drift: '.$schedule;
+        $details=($free?$period.' uten kostnad.'."\r\n":'').$price.'.'."\r\n".
+            'Betaling: '.mb_strtolower($schedule,'UTF-8').'.';
+    } else {
+        $details='Kunden ordner driften selv. Avklar webhotell før lansering.';
     }
+    $next='Valget er lagret. Ingen signatur er avgitt.';
+    $terms='Kontroller svaret før du klargjør avtalen for signering.';
     $lines[]='';
-    $lines[]='Valget er lagret. Kontroller svaret før du klargjør avtalen for signering. Ingen signatur er avgitt.';
+    $lines[]=$next.' '.$terms;
     $lines[]='https://alohins-webz.no/admin/#avtale-'.$id;
-    return agreementMail(ownerMailbox(),'Nytt avtalesvar – '.$o['project'],implode("\r\n",$lines));
+    $cid='logo-'.bin2hex(random_bytes(12)).'@alohins-webz.no';
+    $html=agreementHtml($cid,'Oleg',$o['project'],'Nettsidepakke '.$o['plan'],$amount,$payment,
+        $support,$details,$next,$terms,$id,$r['name']);
+    return agreementMail(ownerMailbox(),'Nytt avtalesvar – '.$o['project'],implode("\r\n",$lines),$html,$cid,true);
 }
 function customerReceipt($r) {
     $o=json_decode($r['terms'],true,32,JSON_THROW_ON_ERROR);
@@ -256,8 +294,8 @@ function customerReceipt($r) {
         $package.' – '.$amount.'.',$payment,'',$support,$details,'',$next,$terms,'',
         'Gi meg gjerne beskjed hvis noe er feil.','','Med vennlig hilsen','Oleg Alohin','Alohins Webz']);
     $cid='logo-'.bin2hex(random_bytes(12)).'@alohins-webz.no';
-    $html=receiptHtml($cid,$first,$o['project'],$package,$amount,$payment,$support,$details,$next,$terms);
-    return agreementMail($r['email'],'Vi har mottatt ditt valg – '.$o['project'],$plain,$html,$cid);
+    $html=agreementHtml($cid,$first,$o['project'],$package,$amount,$payment,$support,$details,$next,$terms);
+    return agreementMail($r['email'],'Vi har mottatt ditt valg – '.$o['project'],$plain,$html,$cid,false);
 }
 function deliverNotice($id,bool $customer) {
     $table=$customer?'receipts':'notices';
