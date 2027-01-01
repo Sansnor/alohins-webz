@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Min avtale | Alohins Webz</title><link rel="stylesheet" href="./style.css"></head>
+<body><header><div><a href="/" aria-label="Alohins Webz, forsiden"><img src="./brand.svg" alt="Alohins Webz"></a><a href="mailto:post@alohins-webz.no">Kontakt Oleg</a></div></header>
+<main>
+<section id="start" class="start"><div><div class="label">Kundeside</div>
+<h1>Min avtale<span>.</span></h1><p class="lead">Åpne lenken du fikk fra Oleg for å lese tilbudet og velge drift. Du kan også lime den inn her.</p>
+<form id="open"><label for="invite">Personlig avtalelenke</label><div class="line"><input type="text" id="invite" autocomplete="off" spellcheck="false" required maxlength="9000" placeholder="https://alohins-webz.no/avtale/#…"><button>Åpne avtale</button></div></form>
+<p id="error" role="alert"></p><noscript>Slå på JavaScript for å åpne avtalen.</noscript>
+<p class="hint">Mangler du lenken? <a href="mailto:post@alohins-webz.no?subject=Ny%20avtalelenke">Be om en ny lenke</a></p></div>
+<aside class="how"><svg viewBox="0 0 260 130" aria-hidden="true" fill="none"><g stroke="#434773"><path d="M0 108h259M36 13v107M218 3v124" stroke-dasharray="4 5"/><rect x="65" y="17" width="110" height="94" rx="8" transform="rotate(-10 120 64)" fill="#1b2051"/></g><rect x="84" y="14" width="109" height="105" rx="9" fill="#f3f4ff"/><path stroke="#252857" stroke-linecap="round" stroke-width="4" d="M100 35h28M100 50h76M100 61h52"/><path d="M100 96q24-50 13-13t15 2q-4 20 20 5" stroke="#b34c00" stroke-width="2.5"/><circle cx="190" cy="90" r="23" fill="#ff8620"/><path d="m180 89 7 7 14-15" stroke="#080821" stroke-width="4"/></svg>
+<h2>Slik fungerer det</h2><ol><li>Les avtalen og sjekk prisen.</li><li>Send ønsket driftsvalg til Oleg.</li><li>Signer den endelige PDF-en med BankID via Posten Signering.</li></ol><small>Du skal aldri oppgi BankID-informasjon her.</small></aside></section>
+<section id="offer" hidden><div class="label" id="ref"></div><h1 id="project"></h1><p id="info"></p>
+<div class="columns"><div><h2>Hva passer best for deg?</h2>
+<form id="reply" autocomplete="off">
+<fieldset><legend>Velg hvordan du vil drive nettsiden</legend>
+<label class="option"><input type="radio" name="drift" value="yes" required><span><b>Jeg ønsker Drift Start</b><strong id="rate"></strong>Webhotell, månedlig sikkerhetskopi, sikkerhetsoppdateringer, innholdshjelp, små endringer og oppfølging av tilgjengelighet. Ingen bindingstid eller oppstartsgebyr.</span></label>
+<label class="option"><input type="radio" name="drift" value="no"><span><b>Jeg ordner driften selv</b>Du har ansvar for oppdateringer og sikkerhetskopier. Eget eller separat webhotell avtales før lansering.</span></label>
+</fieldset><p>Begge valg inkluderer 30 dagers støtte fra lansering. Domene kommer i tillegg.</p>
+<p><a href="#paper" id="read">Les alle avtalevilkårene</a></p>
+<div class="fields"><label>Navn<input name="name" required maxlength="90" autocomplete="name"></label>
+<label>E-post<input name="email" type="email" required maxlength="180" autocomplete="email"></label></div>
+<label class="check"><input type="checkbox" id="confirm" required>Jeg har lest utkastet og vil sende valget mitt til Alohins Webz.</label>
+<p class="hint">Navn, e-post, referanse og valg sendes til Oleg for å klargjøre avtalen. Dette er ingen signatur eller betaling.</p>
+<button id="submit">Send valget til Oleg</button>
+</form>
+<div id="sent" hidden tabindex="-1"><h2>Valget er sendt</h2><p id="sentChoice"></p><p>Oleg kontrollerer opplysningene. Du får deretter en egen invitasjon fra Posten Signering. Avtalen gjelder først når begge har signert.</p></div>
+<p id="status" role="status"></p><a id="manual" hidden>Send valget med e-post</a>
+</div><aside class="summary"><div class="label">Din pris</div><h2 id="base"></h2>Ved ordinær lansering, 14 dagers betalingsfrist.
+<div id="rows"></div><small id="note"></small><button class="secondary" id="print">Skriv ut / lagre utkast som PDF</button></aside></div>
+<details id="details"><summary>Hele avtaleutkastet</summary><article id="paper"></article></details></section>
+<footer>Alohins Webz &nbsp; / &nbsp; Org.nr. 929 381 467 &nbsp; / &nbsp; <a href="mailto:post@alohins-webz.no">post@alohins-webz.no</a></footer></main>
+<script src="./key.js"></script><script src="./terms.js"></script><script src="./model.js"></script><script src="./paper.js"></script><script src="./app.js"></script></body></html>

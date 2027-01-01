@@ -1,0 +1,65 @@
+'use strict';
+let offer,ref,choice=null,busy=false,done=false;
+const form=$('reply');
+function stale(){return offer.until<oslo()}
+function render(){
+ const o=offer;
+ const rows=$('rows');rows.replaceChildren();
+ const row=(a,b)=>{const r=node(rows,'div');node(r,'span',a);node(r,'b',b)};
+ if(o.base<o.regular){row('Ordinær pris',price(o.regular));row('Rabatt','−'+price(o.regular-o.base))}
+ if(choice===true){
+  if(o.free)row(o.free===1?'Første måned':'Måned 1–'+o.free,'0 kr');
+  row('Fra måned '+(o.free+1),price(o.monthly)+'/mnd');
+ }else row('Drift Start',choice===null?'Velg drift':'Ikke valgt');
+ row('Første 12 måneder',choice===null?'–':price(total(o,choice)));
+ text('note',choice===null?'Velg drift for å se samlet pris.':choice?'Ved sammenhengende drift. Du betaler måned for måned etter eventuell gratisperiode.':'Kun utvikling. Webhotell og domene avtales separat.');
+ paper(o,ref,choice,form.elements.name.value.trim(),form.elements.email.value.trim());
+ $('submit').disabled=busy||done||stale();
+ if(stale())text('status','Prisfristen er passert. Be Oleg bekrefte prisen skriftlig før du går videre.');
+}
+async function displayOffer(parsed){
+  offer=parsed;ref=await reference(offer);
+  form.reset();$('invite').value='';
+  text('ref',offer.plan+'   /   '+ref);text('project',offer.project);
+  text('info',offer.domain+'   /   Pris ved signering senest '+displayDate(offer.until));
+  text('rate',rate(offer));text('base',price(offer.base));render();
+  $('start').hidden=true;$('offer').hidden=false;
+}
+async function openOffer(input){
+ try{
+  const parsed=await readOffer(input);
+  await displayOffer(parsed);
+ }catch{text('error','Lenken kunne ikke bekreftes. Bruk hele lenken fra Oleg i en oppdatert nettleser, eller be om en ny.')}
+}
+$('open').onsubmit=e=>{e.preventDefault();openOffer($('invite').value)};
+form.oninput=()=>{
+ choice=form.elements.drift.value===''?null:form.elements.drift.value==='yes';
+ $('manual').hidden=true;if(!busy)text('status','');render();
+};
+form.onchange=e=>{if(e.target.name==='drift')$('confirm').checked=false};
+$('read').onclick=e=>{e.preventDefault();$('details').open=true;$('details').scrollIntoView()};
+$('print').onclick=()=>{$('details').open=true;window.print()};
+window.onbeforeprint=()=>{$('details').open=true};
+form.onsubmit=async e=>{
+ e.preventDefault();
+ if(!offer||busy||done||choice===null||!form.reportValidity()||stale()){if(offer)render();return}
+ const data=new FormData(form),name=data.get('name').trim(),email=data.get('email').trim();
+ if(!name){text('status','Fyll ut navnet ditt.');return}
+ const answer=choice?'Ja, Drift Start':'Nei, egen drift';
+ const message=['Driftsvalg før signering. Kontroller avsender og referanse mot originaltilbudet.',ref,offer.project,answer,'Fastpris '+price(offer.base),choice?rate(offer):'Eget webhotell avtales.','Første 12 måneder hos Alohins Webz: '+price(total(offer,choice)), 'Ingen signatur er avgitt.'].join('\n');
+ const body=new URLSearchParams({name,email,message});
+ busy=true;for(const el of form.elements)el.disabled=true;
+ text('status','Sender valget …');
+ try{
+  const res=await fetch('/kontakt.php',{method:'POST',headers:{Accept:'application/json'},body,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});
+  if(!res.ok||(await res.json()).ok!==true)throw Error();
+  done=true;form.hidden=true;$('manual').hidden=true;text('status','');
+  text('sentChoice',answer+' · '+ref);$('sent').hidden=false;$('sent').focus();
+ }catch{
+  text('status','Vi kunne ikke bekrefte sendingen. Ta kontakt med Oleg og oppgi '+ref+'.');
+  $('manual').href='mailto:post@alohins-webz.no?subject='+encodeURIComponent('Driftsvalg '+ref)+'&body='+encodeURIComponent(message+'\n'+name+'\n'+email);
+  $('manual').hidden=false;
+ }finally{busy=false;if(!done){for(const el of form.elements)el.disabled=false;render()}}
+};
+if(location.hash.length>1){const v=location.hash;try{history.replaceState(null,'',location.pathname)}catch{}openOffer(v)}
+window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#v1.'))location.reload()});
