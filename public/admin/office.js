@@ -135,6 +135,11 @@ async function detail(r){
  if(!expired&&state==='ready')button('Merk som sendt via Posten',()=>{if(confirm('Har du allerede sendt PDF-en via Posten?'))return move('signing')});
  if(state==='signing'&&r.docs.some(d=>d.kind==='signing'))button('Merk som signert',()=>{if(confirm('Har du kontrollert begge signaturene i den opplastede PDF-en fra Posten?'))return move('signed')});
  button(ready?'Skriv ut / lagre PDF':'Skriv ut utkast',()=>window.print()).className='secondary';
+ button('Last ned Word',()=>{
+  if(current!==r)throw Error('Åpne avtalen på nytt.');
+  agreementWord.download(r,ref,ready);
+  feedback('Word-filen er en redigerbar kopi. Endringer i filen påvirker ikke avtalen på nettsiden.');
+ }).className='secondary';
  $('review').hidden=ready||expired||state==='archived';$('choice').disabled=!!r.reply;
  $('choice').value=yes===null?'':yes?'yes':'no';$('verified').checked=false;
  $('sign').hidden=!['ready','signing'].includes(state);
