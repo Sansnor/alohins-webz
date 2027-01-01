@@ -1,0 +1,65 @@
+<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'">
+<title>Avtalearkiv | Alohins Webz</title>
+<link rel="stylesheet" href="/avtale/style.css"><link rel="stylesheet" href="office.css"></head>
+<body><header><div><a href="/"><img src="/avtale/brand.svg" alt="Alohins Webz"></a><b>Privat arbeidsrom</b><button class="secondary" id="logout" hidden>Logg ut</button></div></header>
+<main>
+<p id="feedback" role="alert"></p>
+<section id="login" hidden class="start">
+<div><div class="label">Alohins Webz</div><h1>Avtaler<span>.</span></h1><p class="lead">Administrer kunder, tilbud og signerte avtaler på ett sted.</p></div>
+<aside><h2>Logg inn</h2>
+<form id="request" method="post"><label>E-postadresse<input name="email" type="email" required maxlength="180" autocomplete="username"></label>
+<p class="hint">Kun for eieren av Alohins Webz. Kunder bruker sin personlige avtalelenke.</p><button>Send engangskode</button></form>
+<form id="verify" method="post" hidden><label>Engangskode<input name="code" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required autocomplete="one-time-code"></label>
+<p>Hvis adressen er registrert, får du en kode på e-post. Den gjelder i 10 minutter.</p>
+<div class="actions"><button>Logg inn</button><button type="button" class="secondary" id="back">Bytt adresse</button></div></form></aside></section>
+<noscript>Slå på JavaScript for å bruke arkivet.</noscript>
+<section id="office" hidden>
+<div class="label" id="count"></div>
+<div class="line"><h1>Avtaler<span>.</span></h1><div class="actions"><button id="refresh" class="secondary">Oppdater</button><button id="new">Ny avtale</button></div></div>
+<section id="overview">
+<div class="line"><label>Søk etter kunde eller prosjekt<input id="search" type="search" autocomplete="off"></label><label>Vis<select id="filter"><option value="">Alle aktive</option><option value="archived">Arkiv</option></select></label></div>
+<div id="cards"></div>
+</section>
+<div id="work" hidden>
+<button id="home" class="secondary">← Alle avtaler</button>
+<form id="editor" autocomplete="off" method="post" hidden>
+<h2>Nytt utkast</h2>
+<details><summary>Importer tidligere tilbud</summary>
+<label>Opprinnelig kundelenke<input id="previous" autocomplete="off" spellcheck="false"></label><button id="restore" type="button">Hent tilbud</button></details>
+<section class="panel">
+<div class="fields"><label>Kundens navn<input name="client" required maxlength="100"></label><label>E-post<input name="address" type="email" required maxlength="180"></label></div>
+<p>Navn og e-post er private. Kunden må bruke samme e-postadresse ved svar. Alle med lenken kan lese feltene under.</p>
+<div class="fields">
+<label>Prosjekt<input name="project" required maxlength="100"></label><label>Domene<input name="domain" maxlength="100" required></label>
+<label>Pakke<input name="plan" maxlength="100" required></label><label>Pris gyldig til og med<input name="until" type="date" required></label>
+<label>Ordinær pris i kr<input name="regular" type="number" min="1" required></label><label>Fastpris i kr<input name="base" type="number" min="1" required></label>
+<label>Drift Start i kr/mnd<input name="monthly" type="number" min="1" required></label><label>Gratis måneder<input name="free" type="number" min="0" max="12" required></label>
+<label class="wide">Leveranse og sider<textarea name="scope" required maxlength="2000" rows="8"></textarea></label>
+<label class="wide">Materiale og overføring<textarea name="migration" required maxlength="2000" rows="8"></textarea></label></div>
+
+<div class="actions"><button>Lagre utkast</button><strong id="estimate"></strong></div><p>Ingen lenke aktiveres eller sendes når du lagrer.</p>
+</section></form>
+<section id="record" hidden>
+<div class="columns">
+<div class="panel"><div class="label" id="state"></div><h2 id="title"></h2><p id="who"></p><strong id="cost"></strong><p id="rateInfo"></p><p id="key"></p>
+<div class="actions" id="buttons"></div>
+<div id="share" hidden><label>Personlig lenke<input id="link" readonly></label>
+<div class="actions"><button id="copy">Kopier lenke</button><a id="visit" target="_blank" rel="noopener noreferrer">Se kundesiden</a></div><small>Du sender selv lenken til kunden. Alle som har lenken, kan lese vilkårene.</small></div>
+<p id="response"></p>
+<section id="review">
+<h3>Kontroll før signering</h3>
+<p>Sammenlign svaret med utkastet og bekreft identiteten separat. Lenken bekrefter ikke identitet. Klargjøring stenger kundelenken.</p>
+<label>Kundens valg<select id="choice"><option value="">Velg etter mottatt svar</option><option value="yes">Ja, Drift Start</option><option value="no">Nei, egen drift</option></select></label>
+<label class="check"><input type="checkbox" id="verified">Jeg har kontrollert kundens identitet, valg, referanse og avtaletekst.</label>
+<button id="prepare">Klargjør for signering</button></section>
+<div id="sign" hidden><p>Lagre PDF med A4 uten topptekst og bunntekst. Kontroller alle sider. Begge parter skal signere samme PDF hos Posten.</p><a href="https://signering.posten.no/virksomhet/send-fra-nett" target="_blank" rel="noreferrer">Åpne Posten Signering ↗</a></div></div>
+<aside><h2>Dokumenter</h2><div id="documents"></div>
+<form id="upload" method="post" enctype="multipart/form-data"><label id="fileLabel" for="pdf">Legg ved PDF</label><input id="pdf" name="pdf" type="file" required accept="application/pdf"><button class="secondary">Lagre PDF i arkivet</button></form>
+<h3>Historikk</h3><ol id="history"></ol><p id="previousId"></p>
+<div class="actions"><button id="version" class="secondary">Ny versjon</button><button id="archive" class="secondary">Arkiver</button></div>
+<p class="hint">En ny versjon lagres separat. Arkiver den gamle for å stenge en aktiv lenke.</p>
+</aside></div><h2>Avtaletekst</h2></section>
+</div></section><article id="paper"></article></main>
+<script src="/avtale/key.js"></script><script src="/avtale/terms.js"></script><script src="/avtale/model.js"></script><script src="/avtale/paper.js"></script><script src="office.js"></script></body></html>

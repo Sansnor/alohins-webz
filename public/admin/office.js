@@ -1,0 +1,145 @@
+'use strict';
+if(window.self!==window.top)throw Error('Åpne siden i et eget vindu.');
+if(location.hostname==='www.alohins-webz.no')location.replace('https://alohins-webz.no/admin/');
+const labels={draft:'Utkast',active:'Lenke klar',sent:'Lenke sendt',replied:'Svar mottatt',ready:'PDF klar',signing:'Til signering',signed:'Signert',archived:'Arkivert',upload:'PDF lagret'};
+const date=s=>new Date(s).toLocaleString('nb-NO',{timeZone:'Europe/Oslo',dateStyle:'short',timeStyle:'short'});
+const label=b=>b?'Ja, Drift Start':'Nei, egen drift';
+let rows=[],current=null,parentId=null,timer;
+const editor=$('editor');
+const feedback=t=>text('feedback',t);
+function login(){
+ clearTimeout(timer);timer=null;rows=[];current=null;parentId=null;
+ $('office').hidden=$('logout').hidden=true;
+ $('login').hidden=$('request').hidden=false;$('verify').hidden=true;
+ for(const f of document.forms)f.reset();
+ for(const k of ['cards','paper','who','title','history','response','documents','buttons','previousId','cost','rateInfo','key'])$(k).replaceChildren();
+ $('visit').removeAttribute('href');$('link').value=$('search').value='';
+}
+async function api(action,data={},pdf=null){
+ const opts={method:'POST',cache:'no-store',redirect:'error',headers:{'X-Webz':'1'}};
+ if(pdf){const body=new FormData();for(const [k,v] of Object.entries({action,...data,pdf}))body.append(k,v);opts.body=body}
+ else{opts.headers['Content-Type']='application/json';opts.body=JSON.stringify({action,...data})}
+ const r=await fetch('./api.php',opts);
+ if(r.status===401&&action!=='verify'){login();throw Error('Logg inn for å fortsette.')}
+ if(!r.ok)throw Error(({401:'Ugyldig eller utløpt kode.',409:'Kontroller status og prisfrist. Oppdater oversikten.',422:'Kontroller feltene og eventuelle PDF-vedlegg.',429:'Vent minst ett minutt før du ber om en ny kode. Maks seks per time.'})[r.status]||'Tjenesten er utilgjengelig. Prøv igjen senere.');
+ if(action==='download')return r.blob();
+ const value=await r.json();if(!value.ok)throw Error('Prøv igjen.');return value;
+}
+function run(fn){
+ return async e=>{
+  e?.preventDefault();const b=e?.submitter||e?.currentTarget;
+  if(b?.tagName==='BUTTON')b.disabled=true;
+  feedback('');
+  try{await fn()}catch(err){feedback(err.message||'Kunne ikke fullføre.')}
+  finally{if(b?.tagName==='BUTTON')b.disabled=false}
+ };
+}
+$('request').onsubmit=run(async()=>{
+ await api('request',{email:$('request').elements.email.value.trim()});
+ $('request').hidden=true;$('verify').hidden=false;$('verify').elements.code.focus()
+});
+$('back').onclick=login;
+$('verify').onsubmit=run(async()=>{
+ await api('verify',{code:$('verify').elements.code.value.trim()});$('verify').reset();$('request').reset();
+ await refresh();
+});
+$('logout').onclick=run(async()=>{await api('logout');location.replace('/admin/')});
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+function screen(id){
+ $('overview').hidden=!!id;$('work').hidden=!id;
+ for(const k of ['editor','record'])$(k).hidden=k!==id;
+ $('paper').replaceChildren();feedback('');window.scrollTo(0,0)
+}
+function cards(){
+ const box=$('cards');box.replaceChildren();
+ const q=$('search').value.toLowerCase().trim(),filter=$('filter').value;
+ for(const r of rows){
+  if(filter?r.state!==filter:r.state==='archived')continue;
+  if(![r.name,r.email,r.terms.project,r.terms.domain,'#'+r.id].join(' ').toLowerCase().includes(q))continue;
+  const b=node(box,'button');
+  node(b,'b','#'+r.id+' · '+r.terms.project);node(b,'span',r.name);node(b,'strong',labels[r.state]);node(b,'span',price(r.terms.base));
+  b.onclick=run(()=>detail(r));
+ }
+ if(!box.children.length)node(box,'p',rows.length?'Ingen treff.':'Ingen avtaler ennå. Velg «Ny avtale» for å starte.');
+}
+for(const [k,v] of Object.entries(labels))if(!['upload','archived'].includes(k))$('filter').add(new Option(v,k));
+$('search').oninput=$('filter').onchange=cards;
+function overview(){current=null;screen('');cards()}
+async function refresh(id){
+ const data=await api('list');rows=data.rows;
+ $('office').hidden=$('logout').hidden=false;$('login').hidden=true;
+ if(!timer)timer=setTimeout(()=>location.reload(),3600000);
+ text('count',new Set(rows.map(r=>r.email)).size+' kunder / '+rows.length+' avtaler');
+ const r=rows.find(r=>r.id==id);if(r)await detail(r);else overview()
+}
+$('home').onclick=overview;$('refresh').onclick=run(()=>refresh(current?.id));
+function populate(o){for(const k of keys)editor.elements[k].value=o[k]??'';estimate()}
+function edit(r){
+ parentId=r?.id;current=null;screen('editor');editor.reset();editor.querySelector('details').open=false;
+ editor.elements.client.value=r?.name||'';editor.elements.address.value=r?.email||'';
+ populate(r?.terms||{plan:'Enkel',regular:8900,base:8900,monthly:349,free:0});
+}
+$('new').onclick=()=>edit();$('version').onclick=()=>edit(current);
+$('restore').onclick=run(async()=>{
+ let o;try{o=await readOffer($('previous').value)}catch{throw Error('Den gamle lenken kunne ikke bekreftes.')}
+ populate(o);$('previous').value='';feedback('Tilbud hentet · '+await reference(o)+'. Kontroller navn og e-post før lagring.');
+});
+function values(){
+ const o={};for(const k of keys){const el=editor.elements[k];o[k]=el.type==='number'?el.valueAsNumber:el.value.trim()}return o;
+}
+function estimate(){const o=values();text('estimate',isFinite(total(o,true))?price(total(o,true))+' første år med drift':'')}
+editor.oninput=estimate;
+editor.onsubmit=run(async()=>{
+ const t=validate(values());
+ const {id}=await api('create',{id:parentId,terms:t,name:editor.elements.client.value.trim(),email:editor.elements.address.value.trim()});
+ editor.reset();await refresh(id)
+});
+function params(){return {id:current.id,state:current.state}}
+async function move(next,extra={}){
+ const {id}=await api('transition',{...params(),next,...extra});await refresh(id)
+}
+$('copy').onclick=run(async()=>{try{await navigator.clipboard.writeText($('link').value);feedback('Lenke kopiert.')}catch{$('link').select();feedback('Kopier den markerte lenken.')}});
+$('archive').onclick=run(()=>{if(confirm('Arkiver denne avtalen og steng eventuell kundelenke?'))return move('archived')});
+$('prepare').onclick=run(()=>{
+ if(!$('verified').checked||!$('choice').value)throw Error('Bekreft først kundens valg og opplysninger.');
+ return move('ready',{verified:true,choice:$('choice').value==='yes'})
+});
+$('upload').onsubmit=run(async()=>{
+ const pdf=$('pdf').files[0];if(!pdf||pdf.size>5242880)throw Error('Velg en PDF på inntil 5 MB.');
+ const {id}=await api('upload',params(),pdf);await refresh(id)
+});
+async function detail(r){
+ current=r;screen('record');const o=r.terms,state=r.state,ref=await reference(o);
+ if(current!==r)return;
+ const yes=r.choice==null?r.reply?.choice??null:!!Number(r.choice);
+ const ready=r.choice!=null,expired=o.until<oslo();
+ text('state','#'+r.id+' / '+labels[state]);text('title',o.project);text('who',r.name+' · '+r.email);
+ text('key',ref+' · '+(expired?'Prisfrist utløpt ':'Prisfrist ')+displayDate(o.until));
+ text('cost',o.plan+' · '+price(o.base)+' ved lansering');
+ text('rateInfo',rate(o)+' Med drift i 12 måneder blir samlet pris '+price(total(o,true))+'.');
+ text('response',r.reply?'Svar fra '+r.reply.name+' · '+r.reply.email+' · '+label(yes)+'. Svaret er ikke en signatur.':ready?'Kontrollert manuelt · '+label(yes):'');
+ $('share').hidden=!r.link||state==='replied'||expired;
+ $('link').value=r.link?home+'#v2.'+r.link:'';
+ if(r.link)$('visit').href=$('link').value;else $('visit').removeAttribute('href');
+ $('buttons').replaceChildren();
+ const button=(t,fn)=>{const b=node($('buttons'),'button',t);b.onclick=run(fn);return b};
+ if(!expired&&state==='draft')button('Aktiver kundelenke',()=>move('active'));
+ if(!expired&&state==='active')button('Merk lenke som sendt',()=>move('sent'));
+ if(!expired&&state==='ready')button('Merk som sendt via Posten',()=>{if(confirm('Har du allerede sendt PDF-en via Posten?'))return move('signing')});
+ if(state==='signing'&&r.docs.some(d=>d.kind==='signing'))button('Merk som signert',()=>{if(confirm('Har du kontrollert begge signaturene i den opplastede PDF-en fra Posten?'))return move('signed')});
+ button(ready?'Skriv ut / lagre PDF':'Skriv ut utkast',()=>window.print()).className='secondary';
+ $('review').hidden=ready||expired||state==='archived';$('choice').disabled=!!r.reply;
+ $('choice').value=yes===null?'':yes?'yes':'no';$('verified').checked=false;
+ $('sign').hidden=!['ready','signing'].includes(state);
+ $('archive').hidden=state==='archived';$('upload').reset();
+ text('fileLabel',state==='signing'?'Last opp signert PDF fra Posten (maks 5 MB)':'Legg ved PDF (maks 5 MB)');
+ $('history').replaceChildren();for(const h of r.events)node($('history'),'li',date(h.at)+' · '+labels[h.event]);
+ text('previousId',r.previous?'Basert på avtale #'+r.previous:'');
+ const docs=$('documents');docs.replaceChildren();
+ for(const d of r.docs){
+  const b=node(docs,'button','↓ PDF '+d.id+' · '+date(d.at)+' · '+labels[d.kind]);b.className='secondary';
+  b.onclick=run(async()=>{const file=await api('download',{id:d.id});const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='avtale-'+r.id+'-'+d.id+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)})
+ }
+ paper(o,ref,yes,r.name,r.email,ready);
+}
+refresh().catch(err=>{login();if(!err.message.startsWith('Logg inn'))feedback(err.message)});

@@ -1,5 +1,5 @@
 'use strict';
-let offer,ref,choice=null,busy=false,done=false;
+let token=null,offer,ref,choice=null,busy=false,done=false;
 const form=$('reply');
 function stale(){return offer.until<oslo()}
 function render(){
@@ -25,9 +25,18 @@ async function displayOffer(parsed){
   text('rate',rate(offer));text('base',price(offer.base));render();
   $('start').hidden=true;$('offer').hidden=false;
 }
+async function requestOffer(action,fields={}){
+ const r=await fetch('/admin/api.php',{method:'POST',cache:'no-store',redirect:'error',credentials:'omit',headers:{'X-Webz':'1','Content-Type':'application/json'},body:JSON.stringify({action,token,...fields})});
+ if(!r.ok)throw Error(String(r.status));
+ return r.json();
+}
 async function openOffer(input){
  try{
-  const parsed=await readOffer(input);
+  const m=input.trim().match(/^(?:https:\/\/(?:www\.)?alohins-webz\.no\/avtale\/)?#?v2\.([0-9a-f]{64})$/);
+  token=m?m[1]:null;
+  const data=token?await requestOffer('open'):null;
+  if(data?.answered){text('error','Et svar er allerede registrert. Kontakt Oleg hvis du vil endre valget.');return}
+  const parsed=data?validate(data.offer):await readOffer(input);
   await displayOffer(parsed);
  }catch{text('error','Lenken kunne ikke bekreftes. Bruk hele lenken fra Oleg i en oppdatert nettleser, eller be om en ny.')}
 }
@@ -51,15 +60,20 @@ form.onsubmit=async e=>{
  busy=true;for(const el of form.elements)el.disabled=true;
  text('status','Sender valget …');
  try{
+  if(token){
+   if(!(await requestOffer('reply',{name,email,choice,read:$('confirm').checked})).ok)throw Error();
+  }else{
   const res=await fetch('/kontakt.php',{method:'POST',headers:{Accept:'application/json'},body,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});
   if(!res.ok||(await res.json()).ok!==true)throw Error();
+  }
   done=true;form.hidden=true;$('manual').hidden=true;text('status','');
   text('sentChoice',answer+' · '+ref);$('sent').hidden=false;$('sent').focus();
- }catch{
+ }catch(err){
+  if(err.message==='409'){text('status','Kontroller at du bruker samme e-postadresse som i tilbudet. Hvis du har svart tidligere, kontakt Oleg.');return}
   text('status','Vi kunne ikke bekrefte sendingen. Ta kontakt med Oleg og oppgi '+ref+'.');
   $('manual').href='mailto:post@alohins-webz.no?subject='+encodeURIComponent('Driftsvalg '+ref)+'&body='+encodeURIComponent(message+'\n'+name+'\n'+email);
   $('manual').hidden=false;
  }finally{busy=false;if(!done){for(const el of form.elements)el.disabled=false;render()}}
 };
 if(location.hash.length>1){const v=location.hash;try{history.replaceState(null,'',location.pathname)}catch{}openOffer(v)}
-window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#v1.'))location.reload()});
+window.addEventListener('hashchange',()=>{if(/^#v[12][.]/.test(location.hash))location.reload()});
