@@ -60,9 +60,15 @@ input:is([type=checkbox],[type=radio]){width:20px;height:20px;margin:3px 0;flex:
 .summary button{margin-top:24px;width:100%}
 details{margin:28px 0;border-top:1px solid var(--line)}
 summary{cursor:pointer;font-weight:bold;font-size:1.2rem;padding:20px 0}
-.sheet{background:#fff;color:#18243a;padding:clamp(16px,5vw,58px);max-width:900px;margin:0 auto 16px;border-radius:8px}
-.sheet :is(h2,h3,strong){color:#101033}
-.sheet small{color:#45516c;font-weight:bold}
+.sheet{background:#fff;color:#222841;padding:clamp(16px,5vw,58px);max-width:900px;margin:0 auto 16px;border-radius:8px}
+.sheet :is(h2,h3,strong){color:#11113b}
+.sheet small{display:block;color:#525979;font-weight:650;font-size:.82rem;letter-spacing:.04em;border-bottom:2px solid #ff8a22;padding-bottom:10px}
+.sheet .section-number,.sheet .fixed-price{color:#b84d06;font-weight:700}
+.sheet .section-number{margin-right:.32em}
+.sheet .fixed-price{white-space:nowrap}
+.sheet p.party,.sheet>strong{display:block;background:#f3f4fa;padding:10px 14px}
+.sheet p.party{margin:0;border-bottom:1px solid #dadeef}
+.sheet>strong{margin-top:18px;border-left:3px solid #ff8a22;font-size:.95em}
 .sheet p{white-space:pre-line}
 .sheet h2{margin:14px 0}
 .sheet h3{margin:22px 0 8px}
@@ -86,10 +92,14 @@ header img{width:114px}
 :root{color-scheme:light}
 header,footer,main>*:not(#offer,#paper),#offer>*:not(details),summary{display:none!important}
 body,main,#paper,details,.sheet{display:block!important;margin:0;padding:0;width:100%;max-width:none;border:0;background:#fff;color:#172438}
-.sheet{font:10.5pt/1.27 Arial,sans-serif;break-before:page}
+.sheet{font:10.5pt/1.23 Arial,sans-serif;break-before:page;color:#222841;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.sheet p.party,.sheet>strong{padding:5pt 7pt;break-inside:avoid}
+.sheet>strong{margin-top:6pt;border-left-width:2pt}
+.sheet:last-child h3{margin-top:7pt}
+.sheet:last-child p{margin:3pt 0}
 .sheet:first-child{break-before:auto}
 .sheet h2{font-size:17pt;margin:12pt 0}
 .sheet h3{font-size:12.5pt;break-after:avoid;margin:10pt 0 4pt}
 .sheet p{margin:4pt 0;orphans:2;widows:2}
-.sheet small{font-size:9pt}
+.sheet small{font-size:9pt;padding-bottom:5pt;border-bottom-width:1pt}
 }
