@@ -77,7 +77,9 @@ form.onsubmit=async e=>{
   if(!res.ok||(await res.json()).ok!==true)throw Error();
   }
   done=true;form.hidden=true;$('manual').hidden=true;text('status','');
-  text('sentChoice',answer+' · '+ref);$('sent').hidden=false;$('sent').focus();
+  text('sentChoice',answer+' · '+ref);
+  if(token)node($('sentChoice'),'span',' Vi sender en bekreftelse til '+email+'.');
+  $('sent').hidden=false;$('sent').focus();
  }catch(err){
   if(err.message==='412'){text('status','Betalingsvilkårene er endret. Åpne lenken fra Oleg på nytt og les vilkårene før du svarer.');return}
   if(err.message==='409'){text('status','Kontroller at du bruker samme e-postadresse som i tilbudet. Hvis du har svart tidligere, kontakt Oleg.');return}

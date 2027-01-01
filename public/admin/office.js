@@ -73,7 +73,7 @@ async function refresh(id=requestedOffer()){
  $('office').hidden=$('logout').hidden=false;$('login').hidden=true;
  if(!timer)timer=setTimeout(()=>location.reload(),3600000);
  text('count',new Set(rows.map(r=>r.email)).size+' kunder / '+rows.length+' avtaler');
- text('notifyState',data.notifications?'E-postvarsler for nye avtalesvar er aktive.':'E-postvarsler er ikke konfigurert.');
+ text('notifyState',data.notifications?'Ved nye svar får du et varsel og kunden en bekreftelse på e-post.':'E-postvarsler til eieren er ikke konfigurert.');
  const r=rows.find(r=>r.id==id);if(r)await detail(r);else overview()
 }
 $('home').onclick=overview;$('refresh').onclick=run(()=>refresh(current?.id));
@@ -122,7 +122,8 @@ async function detail(r){
  text('cost',o.plan+' · '+price(o.base)+' ved lansering');
  text('rateInfo',rate(o)+(atYearEnd(o)?' '+yearEndText(o):'')+' Med drift i 12 måneder blir samlet pris '+price(total(o,true))+'.');
  text('response',r.reply?'Svar fra '+r.reply.name+' · '+r.reply.email+' · '+label(yes)+'. Svaret er ikke en signatur.':ready?'Kontrollert manuelt · '+label(yes):'');
- text('noticeStatus',({pending:'E-postvarsel venter på sending.',sending:'E-postvarsel under behandling.',sent:'Varsel sendt til e-posttjenesten.',failed:'E-postvarsel kunne ikke sendes. Svaret er lagret.'})[r.notice]||'');
+ const delivery={pending:'venter på sending',sending:'under behandling',sent:'overlevert til e-posttjenesten',failed:'kunne ikke sendes'};
+ text('noticeStatus',[r.notice&&'Varsel til deg: '+delivery[r.notice],r.receipt&&'Bekreftelse til kunden: '+delivery[r.receipt]].filter(Boolean).join(' · '));
  $('share').hidden=!r.link||state==='replied'||expired;
  $('link').value=r.link?home+'#v2.'+r.link:'';
  if(r.link)$('visit').href=$('link').value;else $('visit').removeAttribute('href');

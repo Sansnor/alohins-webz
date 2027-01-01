@@ -33,7 +33,8 @@ function database(): PDO {
         CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, offer INTEGER REFERENCES offers(id), at TEXT, event TEXT);
         CREATE TABLE IF NOT EXISTS documents (id INTEGER PRIMARY KEY, offer INTEGER REFERENCES offers(id), at TEXT, kind TEXT, pdf BLOB);");
     $db->exec("CREATE TABLE IF NOT EXISTS notice_owner(id INTEGER PRIMARY KEY CHECK(id=1),email TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS notices(offer INTEGER PRIMARY KEY REFERENCES offers(id),state TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,due INTEGER NOT NULL DEFAULT 0);");
+        CREATE TABLE IF NOT EXISTS notices(offer INTEGER PRIMARY KEY REFERENCES offers(id),state TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,due INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS receipts(offer INTEGER PRIMARY KEY REFERENCES offers(id),state TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,due INTEGER NOT NULL DEFAULT 0);");
     return $db;
 }
 function query($sql, ...$values) {
@@ -121,9 +122,9 @@ function ownerMailbox() {
     $address=query('SELECT email FROM notice_owner WHERE id=1')->fetchColumn();
     return $address && hash_equals(OWNER_SHA,hash('sha256',$address)) ? $address : null;
 }
-function ownerMail($subject,$body) {
-    $address=ownerMailbox();
-    if (!$address) return false;
+function agreementMail($address,$subject,$body) {
+    if (!$address || !filter_var($address,FILTER_VALIDATE_EMAIL) ||
+        preg_match('/[\r\n,;]/',$address) || preg_match('/[\r\n]/',$subject)) return false;
     $headers=['From'=>'Alohins Webz <'.FROM.'>','MIME-Version'=>'1.0',
         'Content-Type'=>'text/plain; charset=UTF-8','Content-Transfer-Encoding'=>'base64',
         'Auto-Submitted'=>'auto-generated'];
@@ -147,28 +148,68 @@ function replyNotice($r) {
     $lines[]='';
     $lines[]='Valget er lagret. Kontroller svaret før du klargjør avtalen for signering. Ingen signatur er avgitt.';
     $lines[]='https://alohins-webz.no/admin/#avtale-'.$id;
-    return ownerMail('Nytt avtalesvar – '.$o['project'],implode("\r\n",$lines));
+    return agreementMail(ownerMailbox(),'Nytt avtalesvar – '.$o['project'],implode("\r\n",$lines));
 }
-function deliverNotice($id) {
+function customerReceipt($r) {
+    $o=json_decode($r['terms'],true,32,JSON_THROW_ON_ERROR);
+    $answer=json_decode($r['reply'],true,32,JSON_THROW_ON_ERROR);
+    // Send only to the address in the original offer. No links or form text.
+    if ($r['email']!==($answer['email']??null) || !is_bool($answer['choice']??null)) return false;
+    $first=preg_split('/\s+/u',trim($r['name']),2)[0];
+    $kr=static function($n){return number_format($n,0,',',' ').' kr';};
+    $lines=['Hei '.$first.'!', '',
+        'Takk for svaret! Jeg har registrert valget ditt for '.$o['project'].'.','',
+        'Nettsidepakke '.$o['plan'].' – '.$kr($o['base']).'.',
+        'Du får faktura for nettsiden ved lansering. Betalingsfristen er 14 dager.', ''];
+    if ($answer['choice']) {
+        $lines[]='Du har valgt Drift Start.';
+        $free=$o['free'];
+        if ($free) {
+            $lines[]=($free===1?'Den første måneden':'De første '.$free.' månedene').
+                ' etter lansering er gratis. Deretter koster driften '.$kr($o['monthly']).' per måned.';
+        } else {
+            $lines[]='Driften koster '.$kr($o['monthly']).' per måned fra lansering.';
+        }
+        $lines[]=($o['settlement']??'')==='yearEnd'
+            ? 'Du betaler etterskuddsvis ved årsslutt, kun for levert drift'.($free?' etter gratisperioden':'').'.'
+            : 'Du betaler for driften hver måned'.($free?' etter gratisperioden':'').'.';
+    } else {
+        $lines[]='Du har valgt å ordne driften selv. Vi avklarer webhotell før lansering.';
+    }
+    $lines[]='';
+    $lines[]='Du trenger ikke å gjøre noe mer nå. Når jeg har kontrollert opplysningene, får du en egen invitasjon til å signere via Posten Signering.';
+    $lines[]='Avtalen gjelder først når vi begge har signert. Du skal ikke betale noe nå.';
+    $lines[]='';
+    $lines[]='Gi meg gjerne beskjed hvis noe er feil.';
+    $lines[]='';
+    $lines[]='Med vennlig hilsen';
+    $lines[]='Oleg Alohin';
+    $lines[]='Alohins Webz';
+    return agreementMail($r['email'],'Vi har mottatt ditt valg – '.$o['project'],implode("\r\n",$lines));
+}
+function deliverNotice($id,bool $customer) {
+    $table=$customer?'receipts':'notices';
     // Only one worker can claim a given reply, even during concurrent requests.
     $now=time();
-    $claimed=query("UPDATE notices SET state='sending',attempts=attempts+1
+    $claimed=query("UPDATE $table SET state='sending',attempts=attempts+1
         WHERE offer=? AND state='pending' AND due<=?",$id,$now);
     if (!$claimed->rowCount()) return;
-    $r=query('SELECT o.id,o.terms,o.name,o.reply,n.attempts FROM offers o JOIN notices n ON n.offer=o.id WHERE o.id=?',$id)->fetch();
-    try { $sent=replyNotice($r); } catch(Throwable $e) { $sent=false; }
+    $r=query("SELECT o.id,o.terms,o.name,o.email,o.reply,n.attempts FROM offers o JOIN $table n ON n.offer=o.id WHERE o.id=?",$id)->fetch();
+    try { $sent=$customer?customerReceipt($r):replyNotice($r); } catch(Throwable $e) { $sent=false; }
     $delay=[1=>60,2=>300,3=>1800,4=>3600][$r['attempts']]??0;
     $state=$sent?'sent':($delay?'pending':'failed');
-    query('UPDATE notices SET state=?,due=? WHERE offer=?',$state,$sent?$now:$now+$delay,$id);
+    query("UPDATE $table SET state=?,due=? WHERE offer=?",$state,$sent?$now:$now+$delay,$id);
 }
 function processNotices($priority=null) {
     // Notification failures must never revert a successfully recorded choice.
-    try {
-        if (!ownerMailbox()) return;
-        if ($priority!==null) deliverNotice($priority);
-        $id=query("SELECT offer FROM notices WHERE state='pending' AND due<=? ORDER BY due,offer LIMIT 1",time())->fetchColumn();
-        if ($id) deliverNotice($id);
-    } catch(Throwable $e) { error_log('Agreement notification processing incomplete'); }
+    foreach (['notices'=>false,'receipts'=>true] as $table=>$customer) {
+        try {
+            if (!$customer && !ownerMailbox()) continue;
+            if ($priority!==null) deliverNotice($priority,$customer);
+            $id=query("SELECT offer FROM $table WHERE state='pending' AND due<=? ORDER BY due,offer LIMIT 1",time())->fetchColumn();
+            if ($id) deliverNotice($id,$customer);
+        } catch(Throwable $e) { error_log('Agreement notification processing incomplete'); }
+    }
 }
 function customer($action,$input) {
     global $db;
@@ -190,6 +231,7 @@ function customer($action,$input) {
     query("UPDATE offers SET state='replied',reply=? WHERE id=?",$answer,$r['id']);
     eventLog($r['id'],'replied');
     query('INSERT OR IGNORE INTO notices(offer) VALUES(?)',$r['id']);
+    query('INSERT OR IGNORE INTO receipts(offer) VALUES(?)',$r['id']);
     $db->exec('COMMIT');
     ignore_user_abort(true);
     processNotices($r['id']);
@@ -207,7 +249,8 @@ function office($action,$input) {
     if ($action==='list') {
         processNotices();
         $db->beginTransaction();
-        $rows=query('SELECT o.*,n.state AS notice FROM offers o LEFT JOIN notices n ON n.offer=o.id ORDER BY o.id DESC')->fetchAll();
+        $rows=query('SELECT o.*,n.state AS notice,c.state AS receipt FROM offers o
+            LEFT JOIN notices n ON n.offer=o.id LEFT JOIN receipts c ON c.offer=o.id ORDER BY o.id DESC')->fetchAll();
         foreach ($rows as &$r) {
             $r['terms']=json_decode($r['terms'],true);
             $r['reply']=json_decode($r['reply']??'null',true);
