@@ -1,6 +1,6 @@
 # Alohins Webz
 
-Personlig nettside for Alohins Webz — bygget med Astro 5 og Geist Variable.
+Personlig nettside for Alohins Webz — bygget med Astro 7 og Archivo Variable.
 
 🌐 **Live:** [alohins-webz.no](https://alohins-webz.no)
 
@@ -8,7 +8,7 @@ Personlig nettside for Alohins Webz — bygget med Astro 5 og Geist Variable.
 
 ## Lokal utvikling
 
-Krever Node.js 20+.
+Krever Node.js 22.23.4 eller nyere (testet med 22.24.0).
 
 ```bash
 npm install     # installer avhengigheter (én gang)
@@ -55,3 +55,12 @@ Push til `main`-branchen utløser ny build på serveren.
 
 Build command: `npm run build`
 Output directory: `dist`
+
+### Avhengigheter
+
+Astro er låst til den testede versjonen i `package.json`. De avgrensede
+`svgo`-overstyringene holder `css-select`, `css-what` og `domutils` på
+kompatible, oppdaterte versjoner. Fjern dem når SVGO selv har oppdatert disse
+avhengighetene, etter ny `npm ci`, `npm audit` og bygg-/SVG-test.
+Kontroller den faktiske Node-versjonen på Hostinger før publisering; Astro
+krever minst 22.23.4. Bygget skal fortsatt publisere statiske filer i `dist/`.
