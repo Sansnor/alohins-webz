@@ -8,9 +8,62 @@ let rows=[],current=null,parentId=null,timer;
 const editor=$('editor');
 const feedback=t=>text('feedback',t);
 const requestedOffer=()=>location.hash.match(/^#avtale-([1-9][0-9]*)$/)?.[1];
+let testMailbox='',sendingTests=false;
+const tests=$('mailTests');
+function clearTests(){
+ if(tests.open)tests.close();
+ $('testFrame').removeAttribute('src');
+ for(const id of ['testProject','testNote','testResult'])text(id,'');
+}
+function showTest(){
+ const role=$('testRole').value;
+ const query=new URLSearchParams({id:current.id,preview:role,drift:$('testDrift').value});
+ $('testFrame').src='./api.php?'+query;
+ text('testResult','');
+}
+function testControls(){
+ for(const id of ['sendOne','sendBoth'])$(id).disabled=sendingTests||!testMailbox;
+ for(const id of ['testRole','testDrift'])$(id).disabled=sendingTests;
+}
+function openTests(){
+ if(!current||sendingTests)return;
+ text('testProject','#'+current.id+' · '+current.terms.project+' · '+current.name);
+ text('testNote',testMailbox?'Testene går bare til '+testMailbox+'. Kunden får ingen e-post, og avtalen endres ikke.':'Forhåndsvisning er tilgjengelig. Eierens e-postadresse er ikke konfigurert.');
+ $('testDrift').value=(current.choice==null?current.reply?.choice:!!Number(current.choice))===false?'no':'yes';
+ $('testRole').value='owner';
+ testControls();
+ tests.showModal();
+ showTest();
+}
+async function sendTests(both){
+ if(!current||!tests.open||!testMailbox||sendingTests)return;
+ const record=current,mode=both?'both':$('testRole').value;
+ sendingTests=true;
+ testControls();
+ text('testResult','Sender …');
+ try{
+  const {sent}=await api('testMail',{id:Number(record.id),mode,choice:$('testDrift').value==='yes'});
+  const result=[];
+  for(const [role,title] of [['owner','Ditt varsel'],['customer','Kundens bekreftelse']]){
+   if(mode===role||both)result.push(title+(sent[role]?' sendt til deg.':' kunne ikke sendes.'));
+  }
+  if(tests.open&&record===current)text('testResult',result.join(' '));
+  else if(!$('office').hidden)feedback(record.terms.project+' · '+result.join(' '));
+ }catch(err){
+  if(tests.open)text('testResult','Kunne ikke bekrefte sendingen. Sjekk innboksen før du prøver igjen.');
+  else feedback(err.message);
+ }finally{sendingTests=false;testControls()}
+}
+$('testRole').onchange=$('testDrift').onchange=showTest;
+$('testNarrow').onchange=()=>$('testFrame').classList.toggle('narrow',$('testNarrow').checked);
+$('testClose').onclick=()=>tests.close();
+tests.onclose=()=>{if(!tests.open)clearTests()};
+$('sendOne').onclick=()=>sendTests(false);
+$('sendBoth').onclick=()=>sendTests(true);
 function clearRequest(){if(requestedOffer())history.replaceState(null,'',location.pathname)}
 window.addEventListener('hashchange',()=>{if(requestedOffer()&&!$('office').hidden)run(()=>refresh(requestedOffer()))()});
 function login(){
+ clearTests();testMailbox='';$('testFrame').classList.remove('narrow');
  clearTimeout(timer);timer=null;rows=[];current=null;parentId=null;
  $('office').hidden=$('logout').hidden=true;
  $('login').hidden=$('request').hidden=false;$('verify').hidden=true;
@@ -49,6 +102,7 @@ $('verify').onsubmit=run(async()=>{
 $('logout').onclick=run(async()=>{await api('logout');location.replace('/admin/')});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 function screen(id){
+ clearTests();
  $('overview').hidden=!!id;$('work').hidden=!id;
  for(const k of ['editor','record'])$(k).hidden=k!==id;
  $('paper').replaceChildren();feedback('');window.scrollTo(0,0)
@@ -70,6 +124,7 @@ $('search').oninput=$('filter').onchange=cards;
 function overview(){clearRequest();current=null;screen('');cards()}
 async function refresh(id=requestedOffer()){
  const data=await api('list');rows=data.rows;
+ testMailbox=data.testMailbox||'';
  $('office').hidden=$('logout').hidden=false;$('login').hidden=true;
  if(!timer)timer=setTimeout(()=>location.reload(),3600000);
  text('count',new Set(rows.map(r=>r.email)).size+' kunder / '+rows.length+' avtaler');
@@ -129,6 +184,9 @@ async function detail(r){
  if(r.link)$('visit').href=$('link').value;else $('visit').removeAttribute('href');
  $('buttons').replaceChildren();
  const button=(t,fn)=>{const b=node($('buttons'),'button',t);b.onclick=run(fn);return b};
+ const mailButton=button('Test e-post',openTests);
+ mailButton.className='secondary';
+ mailButton.setAttribute('aria-haspopup','dialog');
  if(!expired&&['draft','active'].includes(state)&&r.docs.length===0){
   const annual=atYearEnd(o),next=annual?'monthly':'yearEnd';
   button(annual?'Bytt til månedlig betaling':'Velg betaling ved årsslutt',async()=>{

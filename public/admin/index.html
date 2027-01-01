@@ -1,13 +1,13 @@
 <!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'self'">
 <title>Avtalearkiv | Alohins Webz</title>
-<link rel="stylesheet" href="/avtale/style.css?v=4"><link rel="stylesheet" href="office.css"></head>
+<link rel="stylesheet" href="/avtale/style.css?v=4"><link rel="stylesheet" href="office.css?v=2"></head>
 <body><header><div><a href="/"><img src="/avtale/brand.svg" alt="Alohins Webz"></a><b>Privat arbeidsrom</b><button class="secondary" id="logout" hidden>Logg ut</button></div></header>
 <main>
 <p id="feedback" role="alert"></p>
 <section id="login" hidden class="start">
-<div><div class="label">Alohins Webz</div><h1>Avtaler<span>.</span></h1><p class="lead">Administrer kunder, tilbud og signerte avtaler på ett sted.</p></div>
+<div><div class="label">Alohins Webz</div><h1>Avtaler<span>.</span></h1><p class="lead">Administrer avtaler, forhåndsvis e-post og send tester til deg selv.</p></div>
 <aside><h2>Logg inn</h2>
 <form id="request" method="post"><label>E-postadresse<input name="email" type="email" required maxlength="180" autocomplete="username"></label>
 <p class="hint">Kun for eieren av Alohins Webz. Kunder bruker sin personlige avtalelenke.</p><button>Send engangskode</button></form>
@@ -43,6 +43,19 @@
 <div class="actions"><button>Lagre utkast</button><strong id="estimate"></strong></div><p>Ingen lenke aktiveres eller sendes når du lagrer.</p>
 </section></form>
 <section id="record" hidden>
+<dialog id="mailTests" aria-labelledby="testHeading">
+<div class="testTop"><h2 id="testHeading">Test e-post</h2><button type="button" id="testClose" class="secondary">Lukk</button></div>
+<p id="testProject"></p>
+<div class="testFields">
+<label>Forhåndsvis<select id="testRole"><option value="owner">Mitt varsel</option><option value="customer">Kundens bekreftelse</option></select></label>
+<label>Driftsvalg i testen<select id="testDrift"><option value="yes">Med Drift Start</option><option value="no">Uten Drift Start</option></select></label>
+</div>
+<label class="check"><input type="checkbox" id="testNarrow">Vis i mobilbredde</label>
+<iframe id="testFrame" title="Forhåndsvisning av e-post" referrerpolicy="no-referrer"></iframe>
+<p class="hint" id="testNote"></p>
+<div class="testActions"><button type="button" id="sendOne">Send test til meg</button><button type="button" id="sendBoth" class="secondary">Send begge til meg</button></div>
+<p id="testResult" role="status" aria-live="polite"></p>
+</dialog>
 <div class="columns">
 <div class="panel"><div class="label" id="state"></div><h2 id="title"></h2><p id="who"></p><strong id="cost"></strong><p id="rateInfo"></p><p id="key"></p>
 <div class="actions" id="buttons"></div>
@@ -63,4 +76,4 @@
 <p class="hint">En ny versjon lagres separat. Arkiver den gamle for å stenge en aktiv lenke.</p>
 </aside></div><h2>Avtaletekst</h2></section>
 </div></section><article id="paper"></article></main>
-<script src="/avtale/key.js"></script><script src="/avtale/terms.js"></script><script src="/avtale/model.js?v=3"></script><script src="/avtale/paper.js?v=4"></script><script src="word.js?v=1"></script><script src="office.js?v=6"></script></body></html>
+<script src="/avtale/key.js"></script><script src="/avtale/terms.js"></script><script src="/avtale/model.js?v=3"></script><script src="/avtale/paper.js?v=4"></script><script src="word.js?v=1"></script><script src="office.js?v=7"></script></body></html>

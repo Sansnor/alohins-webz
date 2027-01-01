@@ -13,4 +13,19 @@ main{padding-bottom:5rem}#feedback:not(:empty){background:#302342;position:stick
 #pdf{font-size:.87rem}
 #work aside{min-width:0}
 #history{padding-left:18px}
+#mailTests{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:20px;width:min(740px,96vw);max-width:none;max-height:95vh;max-height:95dvh;padding:clamp(14px,3vw,26px);overscroll-behavior:contain}
+#mailTests::backdrop{background:rgba(3,3,19,.83)}
+.testTop,.testActions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.testTop{justify-content:space-between}
+#mailTests h2,#mailTests p{margin:0}
+#mailTests #testProject{margin:4px 0 14px;color:#ffc782}
+.testFields{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.testFields select{font-weight:400}
+#mailTests .check{margin:6px 0 12px;font-size:.94rem}
+#testFrame{display:block;margin:auto;border:none;border-radius:12px;background:#fff;color-scheme:light;width:100%;height:clamp(220px,45vh,560px)}
+#testFrame.narrow{max-width:375px}
+#mailTests #testNote{margin:12px 0}
+#testResult:not(:empty){padding-top:10px;color:#ffca94}
+@media(max-width:560px){.testFields{grid-template-columns:1fr;gap:4px}.testActions button{width:100%}#testFrame{height:36vh}#mailTests button{padding:10px 14px}}
+@media print{#mailTests{display:none!important}}
 @media(max-width:700px){#cards button,#work .fields{grid-template-columns:1fr;gap:6px}header b{display:none}}

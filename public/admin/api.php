@@ -225,7 +225,7 @@ function agreementMail($address,$subject,$body,$html,$cid,bool $owner) {
     }
     return mail($address,$title,$message,$headers,'-f'.FROM);
 }
-function replyNotice($r) {
+function ownerLetter($r) {
     $o=json_decode($r['terms'],true,32,JSON_THROW_ON_ERROR);
     $answer=json_decode($r['reply'],true,32,JSON_THROW_ON_ERROR);
     $id=(int)$r['id'];
@@ -258,13 +258,11 @@ function replyNotice($r) {
     $cid='logo-'.bin2hex(random_bytes(12)).'@alohins-webz.no';
     $html=agreementHtml($cid,'Oleg',$o['project'],'Nettsidepakke '.$o['plan'],$amount,$payment,
         $support,$details,$next,$terms,$id,$r['name']);
-    return agreementMail(ownerMailbox(),'Nytt avtalesvar – '.$o['project'],implode("\r\n",$lines),$html,$cid,true);
+    return ['Nytt avtalesvar – '.$o['project'],implode("\r\n",$lines),$html,$cid,true];
 }
-function customerReceipt($r) {
+function customerLetter($r) {
     $o=json_decode($r['terms'],true,32,JSON_THROW_ON_ERROR);
     $answer=json_decode($r['reply'],true,32,JSON_THROW_ON_ERROR);
-    // Send only to the address in the original offer. No links or form text.
-    if ($r['email']!==($answer['email']??null) || !is_bool($answer['choice']??null)) return false;
     $first=preg_split('/\s+/u',trim($r['name']),2)[0];
     $kr=static function($n){return number_format($n,0,',',' ').' kr';};
     $package='Nettsidepakke '.$o['plan'];
@@ -295,7 +293,64 @@ function customerReceipt($r) {
         'Gi meg gjerne beskjed hvis noe er feil.','','Med vennlig hilsen','Oleg Alohin','Alohins Webz']);
     $cid='logo-'.bin2hex(random_bytes(12)).'@alohins-webz.no';
     $html=agreementHtml($cid,$first,$o['project'],$package,$amount,$payment,$support,$details,$next,$terms);
-    return agreementMail($r['email'],'Vi har mottatt ditt valg – '.$o['project'],$plain,$html,$cid,false);
+    return ['Vi har mottatt ditt valg – '.$o['project'],$plain,$html,$cid,false];
+}
+function replyNotice($r) {
+    return agreementMail(ownerMailbox(),...ownerLetter($r));
+}
+function customerReceipt($r) {
+    $answer=json_decode($r['reply'],true,32,JSON_THROW_ON_ERROR);
+    if ($r['email']!==($answer['email']??null) || !is_bool($answer['choice']??null)) return false;
+    return agreementMail($r['email'],...customerLetter($r));
+}
+// Simulations read only the saved terms and name. The customer address and real
+// reply are never loaded, and these messages never enter the delivery queues.
+function exampleOffer($id,bool $choice) {
+    $row=query('SELECT id,name,terms FROM offers WHERE id=?',$id)->fetch();
+    if (!$row) reject(404);
+    $row['reply']=json_encode(['choice'=>$choice],JSON_THROW_ON_ERROR);
+    return $row;
+}
+function previewLetter() {
+    requireOffice();
+    $role=$_GET['preview']??null;
+    $choice=$_GET['drift']??null;
+    $id=$_GET['id']??null;
+    if (!in_array($role,['owner','customer'],true) || !in_array($choice,['yes','no'],true)
+        || !is_string($id) || !preg_match('/^[1-9][0-9]{0,17}$/D',$id)) reject(422);
+    $r=exampleOffer((int)$id,$choice==='yes');
+    [,, $html,$cid]=$role==='owner'?ownerLetter($r):customerLetter($r);
+    $image=file_get_contents(__DIR__.'/../avtale/mail-'.$role.'.png');
+    if (!$image) reject(503);
+    $html=str_replace('src="cid:'.$cid.'"','src="data:image/png;base64,'.base64_encode($image).'"',$html);
+    // A preview is inert, including the link back to this agreement.
+    $html=preg_replace('/<a href="[^"]*"/','<a aria-disabled="true"',$html);
+    header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox");
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: no-referrer');
+    header('Content-Type: text/html; charset=UTF-8');
+    echo $html;
+    exit;
+}
+function sendTestLetters($input) {
+    $id=$input['id']??null;
+    $mode=$input['mode']??null;
+    $choice=$input['choice']??null;
+    if (!is_int($id) || $id<1 || !is_bool($choice) ||
+        !in_array($mode,['owner','customer','both'],true) ||
+        array_diff(array_keys($input),['action','id','mode','choice'])) reject(422);
+    $to=ownerMailbox();
+    if (!$to) reject(503);
+    $r=exampleOffer($id,$choice);
+    $result=[];
+    foreach ($mode==='both'?['owner','customer']:[$mode] as $role) {
+        try {
+            $letter=$role==='owner'?ownerLetter($r):customerLetter($r);
+            $letter[0]='[TEST · '.($choice?'Drift Start':'Egen drift').'] '.$letter[0];
+            $result[$role]=agreementMail($to,...$letter);
+        } catch (Throwable $e) { $result[$role]=false; }
+    }
+    respond(['sent'=>$result]);
 }
 function deliverNotice($id,bool $customer) {
     $table=$customer?'receipts':'notices';
@@ -347,10 +402,15 @@ function customer($action,$input) {
     processNotices($r['id']);
     respond();
 }
-function office($action,$input) {
-    global $db;
+function requireOffice() {
     $sid=hash('sha256',$_COOKIE[COOKIE_NAME]??'');
     if (!query('SELECT 1 FROM sessions WHERE digest=? AND expires>?',$sid,time())->fetchColumn()) reject(401);
+    return $sid;
+}
+function office($action,$input) {
+    global $db;
+    $sid=requireOffice();
+    if ($action==='testMail') sendTestLetters($input);
     if ($action==='logout') {
         query('DELETE FROM sessions WHERE digest=?',$sid);
         cookieFor('',1);
@@ -368,7 +428,8 @@ function office($action,$input) {
             $r['docs']=query('SELECT id,at,kind FROM documents WHERE offer=? ORDER BY id DESC',$r['id'])->fetchAll();
         }
         $db->commit();
-        respond(['rows'=>$rows,'notifications'=>ownerMailbox()!==null]);
+        $mailbox=ownerMailbox();
+        respond(['rows'=>$rows,'notifications'=>$mailbox!==null,'testMailbox'=>$mailbox]);
     }
     if ($action==='download') {
         $doc=query('SELECT * FROM documents WHERE id=?',(int)($input['id']??0))->fetch();
@@ -440,8 +501,13 @@ function office($action,$input) {
     respond(['id'=>$id]);
 }
 try {
+    if (!in_array($_SERVER['HTTP_HOST']??'',['alohins-webz.no','www.alohins-webz.no'],true)) reject(403);
+    if ($_SERVER['REQUEST_METHOD']==='GET' && isset($_GET['preview'])) {
+        if (($_SERVER['HTTP_SEC_FETCH_SITE']??'same-origin')!=='same-origin') reject(403);
+        $db=database();
+        previewLetter();
+    }
     if ($_SERVER['REQUEST_METHOD']!=='POST' || ($_SERVER['HTTP_X_WEBZ']??'')!=='1' ||
-        !in_array($_SERVER['HTTP_HOST']??'',['alohins-webz.no','www.alohins-webz.no'],true) ||
         ($_SERVER['HTTP_ORIGIN']??'')!=='https://'.$_SERVER['HTTP_HOST']) reject(403);
     $multipart=strpos($_SERVER['CONTENT_TYPE']??'','multipart/form-data')===0;
     $input=$multipart?$_POST:json_decode(file_get_contents('php://input',false,null,0,40000),true);
