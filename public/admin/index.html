@@ -2,7 +2,7 @@
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'self'">
 <title>Avtalearkiv | Alohins Webz</title>
-<link rel="stylesheet" href="/avtale/style.css?v=4"><link rel="stylesheet" href="office.css?v=2"></head>
+<link rel="stylesheet" href="/avtale/style.css?v=4"><link rel="stylesheet" href="office.css?v=3"></head>
 <body><header><div><a href="/"><img src="/avtale/brand.svg" alt="Alohins Webz"></a><b>Privat arbeidsrom</b><button class="secondary" id="logout" hidden>Logg ut</button></div></header>
 <main>
 <p id="feedback" role="alert"></p>
@@ -20,6 +20,15 @@
 <div class="line"><h1>Avtaler<span>.</span></h1><div class="actions"><button id="refresh" class="secondary">Oppdater</button><button id="new">Ny avtale</button></div></div>
 <section id="overview">
 <div class="line"><label>Søk etter kunde eller prosjekt<input id="search" type="search" autocomplete="off"></label><label>Vis<select id="filter"><option value="">Alle aktive</option><option value="archived">Arkiv</option></select></label></div>
+<details class="panel" id="dbxSettings"><summary>Dropbox · <span id="dbxState">Prosjektmapper</span></summary>
+<p>Når du lagrer en ny avtale, ser vi etter en mappe med prosjektnavnet under <b>!WEB Projects</b>. Vi oppretter bare mappen hvis den mangler. Ingen dokumenter lastes opp her.</p>
+<form id="dbxSetup" method="post" autocomplete="off">
+<p class="hint">Bruk en egen app i <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener noreferrer">Dropbox App Console</a> med Full Dropbox, files.metadata.read og files.content.write. Registrer https://alohins-webz.no/admin/ som Redirect URI. Tilgangen gjelder hele kontoen, men denne funksjonen bruker bare prosjektmappene.</p>
+<label>App key <input name="app" required pattern="[A-Za-z0-9_\-]{8,64}" maxlength="64" spellcheck="false"></label>
+<label>Sti til !WEB Projects i Dropbox<input name="root" required maxlength="400" placeholder="/…/!WEB Projects" spellcheck="false"></label>
+<div class="actions"><button>Koble til Dropbox</button></div></form>
+<button class="secondary" id="dbxOff" hidden>Koble fra Dropbox</button>
+</details>
 <div id="cards"></div><p id="notifyState" class="hint"></p>
 </section>
 <div id="work" hidden>
@@ -40,7 +49,7 @@
 <label class="wide">Materiale og overføring<textarea name="migration" required maxlength="2000" rows="8"></textarea></label></div>
 
 <label class="check"><input type="checkbox" name="annual">Drift betales etterskuddsvis ved utgangen av hvert kalenderår</label>
-<div class="actions"><button>Lagre utkast</button><strong id="estimate"></strong></div><p>Ingen lenke aktiveres eller sendes når du lagrer.</p>
+<div class="actions"><button>Lagre utkast</button><strong id="estimate"></strong></div><p>Ingen lenke aktiveres eller sendes når du lagrer.</p><p class="hint" id="dbxHint"></p>
 </section></form>
 <section id="record" hidden>
 <dialog id="mailTests" aria-labelledby="testHeading">
@@ -57,7 +66,7 @@
 <p id="testResult" role="status" aria-live="polite"></p>
 </dialog>
 <div class="columns">
-<div class="panel"><div class="label" id="state"></div><h2 id="title"></h2><p id="who"></p><strong id="cost"></strong><p id="rateInfo"></p><p id="key"></p>
+<div class="panel"><div class="label" id="state"></div><h2 id="title"></h2><p id="who"></p><strong id="cost"></strong><p id="rateInfo"></p><p id="key"></p><div id="folderInfo" hidden><p class="hint" id="folderText" role="status"></p><button type="button" class="secondary" id="folderLink" hidden>Åpne i Dropbox</button><button id="folderRetry" class="secondary" hidden>Finn eller opprett mappe</button></div>
 <div class="actions" id="buttons"></div>
 <div id="share" hidden><label>Personlig lenke<input id="link" readonly></label>
 <div class="actions"><button id="copy">Kopier lenke</button><a id="visit" target="_blank" rel="noopener noreferrer">Se kundesiden</a></div><small>Du sender selv lenken til kunden. Alle som har lenken, kan lese vilkårene.</small></div>
@@ -76,4 +85,4 @@
 <p class="hint">En ny versjon lagres separat. Arkiver den gamle for å stenge en aktiv lenke.</p>
 </aside></div><h2>Avtaletekst</h2></section>
 </div></section><article id="paper"></article></main>
-<script src="/avtale/key.js"></script><script src="/avtale/terms.js"></script><script src="/avtale/model.js?v=3"></script><script src="/avtale/paper.js?v=4"></script><script src="word.js?v=1"></script><script src="office.js?v=8"></script></body></html>
+<script src="/avtale/key.js"></script><script src="/avtale/terms.js"></script><script src="/avtale/model.js?v=3"></script><script src="/avtale/paper.js?v=4"></script><script src="word.js?v=1"></script><script src="office.js?v=9"></script></body></html>

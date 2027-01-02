@@ -5,6 +5,9 @@ const labels={draft:'Utkast',active:'Lenke klar',sent:'Lenke sendt',replied:'Sva
 const date=s=>new Date(s).toLocaleString('nb-NO',{timeZone:'Europe/Oslo',dateStyle:'short',timeStyle:'short'});
 const label=b=>b?'Ja, Drift Start':'Nei, egen drift';
 let rows=[],current=null,parentId=null,timer;
+let dbx={};
+const dropboxReturn=new URLSearchParams(location.search);
+if(dropboxReturn.has('state'))history.replaceState(null,'',location.pathname);
 const editor=$('editor');
 const feedback=t=>text('feedback',t);
 const requestedOffer=()=>location.hash.match(/^#avtale-([1-9][0-9]*)$/)?.[1];
@@ -125,6 +128,10 @@ function overview(){clearRequest();current=null;screen('');cards()}
 async function refresh(id=requestedOffer()){
  const data=await api('list');rows=data.rows;
  testMailbox=data.testMailbox||'';
+ dbx=data.dropbox||{};
+ text('dbxState',dbx.unavailable?'Ikke tilgjengelig':dbx.connected?'Tilkoblet':'Ikke tilkoblet');
+ $('dbxSetup').hidden=!!(dbx.connected||dbx.unavailable);$('dbxOff').hidden=!dbx.connected;
+ text('dbxHint',dbx.connected?'Dropbox bruker prosjektnavnet som mappenavn. Eksisterende mapper beholdes.':'Dropbox er ikke tilkoblet. Du kan lagre avtalen likevel.');
  $('office').hidden=$('logout').hidden=false;$('login').hidden=true;
  if(!timer)timer=setTimeout(()=>location.reload(),3600000);
  text('count',new Set(rows.map(r=>r.email)).size+' kunder / '+rows.length+' avtaler');
@@ -150,8 +157,9 @@ function estimate(){const o=values();text('estimate',isFinite(total(o,true))?pri
 editor.oninput=estimate;
 editor.onsubmit=run(async()=>{
  const t=validate(values());
- const {id}=await api('create',{id:parentId,terms:t,name:editor.elements.client.value.trim(),email:editor.elements.address.value.trim()});
- editor.reset();await refresh(id)
+ const {id,folderState}=await api('create',{id:parentId,terms:t,name:editor.elements.client.value.trim(),email:editor.elements.address.value.trim()});
+ editor.reset();await refresh(id);
+ if(folderState==='retry')feedback('Avtalen er lagret. Dropbox svarte ikke. Prøv mappeknappen på nytt.');
 });
 function params(){return {id:current.id,state:current.state,settlement:current.terms.settlement,revision:current.events.some(e=>e.event==='scopeUpdated')?1:undefined}}
 async function move(next,extra={}){
@@ -174,6 +182,7 @@ async function detail(r){
  const ready=r.choice!=null,expired=o.until<oslo();
  text('state','#'+r.id+' / '+labels[state]);text('title',o.project);text('who',r.name+' · '+r.email);
  text('key',ref+' · '+(expired?'Prisfrist utløpt ':'Prisfrist ')+displayDate(o.until));
+ showFolder(r);
  text('cost',o.plan+' · '+price(o.base)+' ved lansering');
  text('rateInfo',rate(o)+(atYearEnd(o)?' '+yearEndText(o):'')+' Med drift i 12 måneder blir samlet pris '+price(total(o,true))+'.');
  text('response',r.reply?'Svar fra '+r.reply.name+' · '+r.reply.email+' · '+label(yes)+'. Svaret er ikke en signatur.':ready?'Kontrollert manuelt · '+label(yes):'');
@@ -218,4 +227,47 @@ async function detail(r){
  }
  paper(o,ref,yes,r.name,r.email,ready);
 }
-refresh().catch(err=>{login();if(!err.message.startsWith('Logg inn'))feedback(err.message)});
+function showFolder(r){
+ const messages={created:'Dropbox · Mappe opprettet',existing:'Dropbox · Eksisterende mappe',
+  retry:'Dropbox svarte ikke. Kontroller tilkoblingen og prøv igjen.',
+  invalid:'Prosjektnavnet kan ikke brukes som mappenavn i Dropbox.',
+  conflict:'Navnekonflikt i Dropbox. Sjekk prosjektmappen før du prøver igjen.'};
+ const ready=!!r.folderPath;
+ $('folderInfo').hidden=!dbx.connected&&!r.folderState;
+ text('folderText',messages[r.folderState]||'Ingen registrert prosjektmappe i Dropbox.');
+ $('folderLink').hidden=!ready;
+ $('folderLink').onclick=null;
+ if(ready)$('folderLink').onclick=()=>window.open('https://www.dropbox.com/home'+r.folderPath.split('/').map(encodeURIComponent).join('/'),'_blank','noopener,noreferrer');
+ $('folderRetry').hidden=ready||!dbx.connected||r.folderState==='invalid'||r.state==='archived';
+}
+$('dbxSetup').onsubmit=run(async()=>{
+ const {url}=await api('dropboxStart',{app:$('dbxSetup').elements.app.value.trim(),root:$('dbxSetup').elements.root.value.trim()});
+ if(new URL(url).origin!=='https://www.dropbox.com')throw Error('Ugyldig adresse.');
+ location.assign(url);
+});
+$('dbxOff').onclick=run(async()=>{
+ if(!confirm('Stopp automatisk oppretting og fjern tilkoblingen fra dette nettstedet? Mapper og avtaler beholdes.'))return;
+ await api('dropboxOff');await refresh();
+ feedback('Dropbox er koblet fra. Du kan også fjerne appens tilgang i Dropbox.');
+});
+$('folderRetry').onclick=run(async()=>{
+ const id=current.id;
+ await api('dropboxSync',{id});
+ if(current?.id===id)await refresh(id);
+});
+async function beginOffice(){
+ let notice='';
+ if(dropboxReturn.has('state')){
+  if(dropboxReturn.has('code')){
+   try{
+    await api('dropboxFinish',{code:dropboxReturn.get('code'),state:dropboxReturn.get('state')});
+    notice='Dropbox er tilkoblet. Nye avtaler får en prosjektmappe ved lagring.';
+   }catch{notice='Kunne ikke koble til Dropbox. Kontroller appen, tilgangen til !WEB Projects og innloggingen.'}
+  }else notice='Tilkobling til Dropbox ble avbrutt.';
+  dropboxReturn.delete('code');dropboxReturn.delete('state');
+ }
+ await refresh();
+ if(notice){$('dbxSettings').open=true;feedback(notice)}
+}
+beginOffice().catch(err=>{login();if(!err.message.startsWith('Logg inn'))feedback(err.message)});
+

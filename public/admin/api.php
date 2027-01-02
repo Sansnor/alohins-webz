@@ -418,6 +418,9 @@ function requireOffice() {
 function office($action,$input) {
     global $db;
     $sid=requireOffice();
+    require_once __DIR__.'/project-folders.php';
+    if (in_array($action,['dropboxStart','dropboxFinish','dropboxOff'],true)) dbxConnect($action,$input,$sid);
+    if ($action==='dropboxSync') respond(['folderState'=>dbxSync((int)($input['id']??0))]);
     if ($action==='testMail') sendTestLetters($input);
     if ($action==='logout') {
         query('DELETE FROM sessions WHERE digest=?',$sid);
@@ -437,7 +440,9 @@ function office($action,$input) {
         }
         $db->commit();
         $mailbox=ownerMailbox();
-        respond(['rows'=>$rows,'notifications'=>$mailbox!==null,'testMailbox'=>$mailbox]);
+        unset($r);
+        $dropbox=dbxStatus($rows);
+        respond(['rows'=>$rows,'dropbox'=>$dropbox,'notifications'=>$mailbox!==null,'testMailbox'=>$mailbox]);
     }
     if ($action==='download') {
         $doc=query('SELECT * FROM documents WHERE id=?',(int)($input['id']??0))->fetch();
@@ -508,6 +513,11 @@ function office($action,$input) {
         } else reject();
     }
     $db->exec('COMMIT');
+    if ($action==='create') {
+        // Never roll back the offer or ask for a second save if Dropbox is unavailable.
+        try { $folderState=dbxSync($id); } catch (Throwable $e) { $folderState='retry'; }
+        respond(['id'=>$id,'folderState'=>$folderState]);
+    }
     respond(['id'=>$id]);
 }
 try {

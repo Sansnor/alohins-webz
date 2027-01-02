@@ -29,3 +29,9 @@ main{padding-bottom:5rem}#feedback:not(:empty){background:#302342;position:stick
 @media(max-width:560px){.testFields{grid-template-columns:1fr;gap:4px}.testActions button{width:100%}#testFrame{height:36vh}#mailTests button{padding:10px 14px}}
 @media print{#mailTests{display:none!important}}
 @media(max-width:700px){#cards button,#work .fields{grid-template-columns:1fr;gap:6px}header b{display:none}}
+#dbxSettings{padding:0 20px;margin:16px 0;overflow-wrap:anywhere}
+#dbxSettings summary{padding:13px 0;font-size:1rem}
+#dbxSettings[open]{padding-bottom:18px}
+#dbxState,#folderLink{color:#ffc782}
+#folderInfo:not([hidden]){border-top:1px solid var(--line);margin-top:16px;padding:8px 0 12px}
+#folderText{margin:6px 0}
